@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DentalDesk Pro — Dental Clinic Management SaaS</title>
+<meta name="description" content="Multi-branch dental clinic management SaaS prototype. Fictional demo data. Production database: MySQL.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari&family=Noto+Sans+Gujarati&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F4F7F6;--surface:#FFFFFF;--surface2:#EEF4F3;--ink:#12262B;--mut:#5E747A;--faint:#8AA0A5;--line:#DCE7E5;--pri:#0E7C7B;--priD:#0A5E5D;--priSoft:#E2F2F1;--side:#0B3236;--sideInk:#C9E4E1;--ok:#177245;--okBg:#DFF3E6;--warn:#9A6206;--warnBg:#FDEBC8;--bad:#B42318;--badBg:#FBE3E0;--info:#175CD3;--infoBg:#E3ECFD;--rad:12px;--sh:0 1px 3px rgba(16,40,44,.08);--hdr:#FFFFFF}
+[data-theme="dark"]{--bg:#0D1719;--surface:#152326;--surface2:#1B2E32;--ink:#E8F2F1;--mut:#9FB8BC;--faint:#6E8A8F;--line:#263D42;--pri:#2FB3B0;--priD:#5AC6C3;--priSoft:#17393B;--side:#081E21;--sideInk:#A9CBC8;--ok:#5BD598;--okBg:#173A2B;--warn:#F2C14E;--warnBg:#3A2E12;--bad:#FF8A7A;--badBg:#3D1E1B;--info:#84ADFF;--infoBg:#1B2C4D;--sh:0 1px 3px rgba(0,0,0,.4);--hdr:#152326}
+*{box-sizing:border-box}html{scrollbar-color:var(--faint) transparent}
+body{margin:0;font:14px/1.55 Inter,"Noto Sans Devanagari","Noto Sans Gujarati",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:var(--ink)}button{cursor:pointer}
+a{color:var(--pri)}:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:6px}
+.layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+/* Sidebar */
+.side{background:var(--side);color:var(--sideInk);padding:18px 14px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.logo{display:flex;gap:10px;align-items:center;color:#fff;margin-bottom:14px}.logo .mk{width:38px;height:38px;border-radius:10px;background:var(--pri);display:grid;place-items:center;font-size:20px;flex:none}
+.logo b{font-size:16px;line-height:1.15}.logo small{display:block;color:var(--sideInk);font-weight:400;font-size:11px}
+.side label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7FA8A4;margin:8px 4px 4px}
+.side select{width:100%;background:#123F44;color:#EAF6F5;border:1px solid #1E565B;border-radius:8px;padding:8px;margin-bottom:6px}
+.navh{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#7FA8A4;margin:14px 6px 4px}
+.side nav a{display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:8px;color:var(--sideInk);text-decoration:none;cursor:pointer;font-size:13.5px}
+.side nav a:hover{background:#14444A;color:#fff}.side nav a.on{background:var(--pri);color:#fff;font-weight:600}
+.side nav a .bd{margin-left:auto;background:#F2C14E;color:#3A2E12;font-size:11px;border-radius:99px;padding:0 7px;font-weight:700}
+.sidefoot{margin-top:auto;background:#103A3F;border:1px solid #1B5056;border-radius:10px;padding:10px;font-size:12px}
+/* Header + main */
+main{min-width:0;display:flex;flex-direction:column}
+.hdr{position:sticky;top:0;z-index:5;background:var(--hdr);border-bottom:1px solid var(--line);padding:10px 22px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.hdr .crumb{font-weight:700;font-size:16px}.hdr .crumb small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.search{flex:1;min-width:180px;max-width:420px;position:relative}.search input{width:100%;padding:9px 12px 9px 34px;border:1px solid var(--line);border-radius:9px;background:var(--surface2)}
+.search span{position:absolute;left:11px;top:8px;color:var(--faint)}
+.sres{position:absolute;top:44px;left:0;right:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.16);overflow:hidden;z-index:20}
+.sres a{display:block;padding:9px 12px;cursor:pointer;text-decoration:none;color:var(--ink)}.sres a:hover{background:var(--surface2)}.sres small{color:var(--mut);display:block}
+.iconbtn{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:16px;position:relative}
+.iconbtn .dot{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--priSoft);color:var(--priD);display:grid;place-items:center;font-weight:700;flex:none;object-fit:cover}
+.content{padding:20px 22px 40px;max-width:1440px;width:100%;margin:0 auto}
+.demo{background:var(--warnBg);color:var(--warn);border:1px solid var(--line);border-radius:9px;padding:7px 12px;font-size:12.5px;margin-bottom:14px}
+.hrow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:20px 0 8px}h3{font-size:14px;margin:0 0 6px}.sub{color:var(--mut);font-size:13px;margin:2px 0 0}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 14px;font-weight:600;font-size:13px}
+.btn:hover{background:var(--surface2)}.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}.btn.p:hover{background:var(--priD)}
+.btn.danger{background:var(--badBg);color:var(--bad);border-color:var(--badBg)}.btn.sm{padding:4px 10px;font-size:12px;border-radius:7px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:6px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--rad);padding:14px;box-shadow:var(--sh)}
+.card small{color:var(--mut);display:block;font-size:12px}.card b{font-size:21px}.card .d{font-size:12px;color:var(--mut)}
+.card.click{cursor:pointer}.card.click:hover{border-color:var(--pri)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid3{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--rad);padding:16px;box-shadow:var(--sh);margin-bottom:14px}
+.tblwrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--rad);box-shadow:var(--sh)}
+table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+th{color:var(--mut);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;background:var(--surface2)}
+tr:last-child td{border-bottom:0}tr.clk{cursor:pointer}tr.clk:hover{background:var(--surface2)}tfoot td{font-weight:700;background:var(--surface2)}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--priSoft);color:var(--priD);white-space:nowrap}
+.tag.ok{background:var(--okBg);color:var(--ok)}.tag.warn{background:var(--warnBg);color:var(--warn)}.tag.bad{background:var(--badBg);color:var(--bad)}.tag.info{background:var(--infoBg);color:var(--info)}
+.mut{color:var(--mut)}.neg{color:var(--bad);font-weight:600}.pos{color:var(--ok);font-weight:600}.right{text-align:right}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filters input,.filters select,.f input,.f select,.f textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs button{border:0;background:none;padding:9px 13px;font-weight:600;color:var(--mut);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--priD);border-color:var(--pri)}
+.bar{height:9px;background:var(--surface2);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri);border-radius:99px}
+.bars div{display:grid;grid-template-columns:150px 1fr 90px;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.kv div{background:var(--surface2);border-radius:10px;padding:10px 12px}.kv small{color:var(--mut);display:block}.kv b{font-size:16px}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:18px}.tl div{position:relative;padding-bottom:14px}.tl div::before{content:"";position:absolute;left:-23px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--pri)}
+/* Modal / forms / toast */
+.mb{position:fixed;inset:0;background:rgba(8,25,28,.55);display:grid;place-items:center;z-index:50;padding:12px}
+.md{background:var(--surface);border-radius:14px;padding:20px;width:min(560px,100%);max-height:92vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.md.wide{width:min(760px,100%)}.md h2{margin:0 0 4px;font-size:17px}
+.f{display:grid;gap:10px;margin-top:10px}.f label{font-size:12.5px;color:var(--mut);display:grid;gap:4px}.f label b{color:var(--ink);font-weight:600}
+.f .req::after{content:" *";color:var(--bad)}.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.err{color:var(--bad);font-size:12.5px;min-height:16px}.hint{font-size:12px;color:var(--mut)}
+.mfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:9px;display:none;z-index:80;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;text-align:center}
+.chk{display:flex!important;gap:8px;align-items:center;flex-direction:row;color:var(--ink)!important}.chk input{width:auto}
+.rxprev{background:#fff;color:#12262B;border:1.5px solid #12262B;border-radius:6px;padding:22px;max-width:720px}
+.switch{position:relative;width:42px;height:24px;flex:none}.switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer}
+.switch i{position:absolute;inset:0;background:var(--line);border-radius:99px}.switch i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--surface);transition:.15s}
+.switch input:checked+i{background:var(--pri)}.switch input:checked+i::after{left:21px}
+.setrow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line)}.setrow:last-child{border:0}
+.perm{overflow-x:auto}.perm td,.perm th{text-align:center}.perm td:first-child,.perm th:first-child{text-align:left}
+.pop{position:absolute;right:0;top:46px;width:330px;max-width:92vw;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.2);z-index:30;overflow:hidden}
+.pop div{padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}.pop div:last-child{border:0}
+.rel{position:relative}.empty{padding:26px;text-align:center;color:var(--mut)}
+@media(max-width:980px){.grid2,.grid3{grid-template-columns:1fr}}
+@media(max-width:820px){.layout{grid-template-columns:1fr}.side{position:static;height:auto}.side nav{display:flex;flex-wrap:wrap}.side nav a{padding:7px 9px}.navh,.sidefoot{display:none}.content{padding:14px}.f2,.f3{grid-template-columns:1fr}.hdr{padding:10px 14px}}
+@media print{body{background:#fff}.side,.hdr,.demo,.noprint,#toast{display:none!important}.layout{display:block}.content{padding:0}.box,.tblwrap{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="side" id="side"></aside>
+  <main>
+    <header class="hdr noprint" id="hdr"></header>
+    <div class="content">
+     <!-- <div class="demo">Demo prototype — all patients, payments and stock are fictional, stored only in this browser (localStorage). No real email, WhatsApp, SMS or payment gateway is connected. Production system: API + <b>MySQL</b> (see README).</div>--> 
+      <div id="view"></div>
+    </div>
+  </main>
+</div>
+<div id="modal"></div>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+const monthStart=()=>today().slice(0,8)+"01";
+const uid=p=>p+"-"+Math.random().toString(36).slice(2,7).toUpperCase();
+const inr=n=>"₹"+Math.round(Number(n)||0).toLocaleString("en-IN");
+const dIN=d=>{if(!d)return "—";const x=new Date(d+"T00:00:00");return isNaN(x)?d:x.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})};
+const addDays=(d,n)=>{const x=new Date(d+"T00:00:00");x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+const KEY="dentaldesk-pro-v4";
+function seed(){
+ const M=monthStart();
+ return {
+  branches:[{id:"BR1",name:"Navrangpura (Head)",city:"Ahmedabad",type:"Owned branch"},{id:"BR2",name:"Satellite",city:"Ahmedabad",type:"Owned branch"},{id:"BR3",name:"Gandhinagar",city:"Gandhinagar",type:"Franchisee — Shah Dental LLP"},{id:"BR4",name:"Maninagar",city:"Ahmedabad",type:"Franchisee — Patel Dental LLP"}],
+  doctors:[{id:"DR1",name:"Dr. Meera Shah",spec:"Endodontist"},{id:"DR2",name:"Dr. Arjun Patel",spec:"Prosthodontist"},{id:"DR3",name:"Dr. Kavita Desai",spec:"General Dentist"}],
+  team:[{n:"Dr. Meera Shah",r:"Doctor",b:"Navrangpura, Satellite",on:1},{n:"Dr. Arjun Patel",r:"Doctor",b:"Navrangpura",on:1},{n:"Dr. Kavita Desai",r:"Doctor",b:"Gandhinagar",on:1},{n:"Sneha Iyer",r:"Receptionist",b:"Navrangpura",on:1},{n:"Rahul Verma",r:"Receptionist",b:"Satellite",on:1},{n:"Nisha Rao",r:"Clinic Admin",b:"All owned branches",on:1},{n:"Vikram Shah",r:"Franchise Admin",b:"Franchise network",on:1}],
+  patients:[
+   {id:"P-1001",name:"Aarav Mehta",phone:"9876500011",wa:"9876500011",email:"aarav.mehta@example.com",city:"Ahmedabad",addr:"B-12, Shivalik Plaza, CG Road",branch:"BR1",reg:M,photo:""},
+   {id:"P-1002",name:"Diya Shah",phone:"9876500022",wa:"9876500022",email:"diya.shah@example.com",city:"Gandhinagar",addr:"Sector 21, Gandhinagar",branch:"BR3",reg:M,photo:""},
+   {id:"P-1003",name:"Rohan Patel",phone:"9876500011",wa:"9876500033",email:"rohan.p@example.com",city:"Ahmedabad",addr:"Maninagar East",branch:"BR1",reg:M,photo:""},
+   {id:"P-1004",name:"Priya Nair",phone:"9825011445",wa:"",email:"priya.nair@example.com",city:"Ahmedabad",addr:"Satellite, Jodhpur Gam",branch:"BR2",reg:M,photo:""},
+   {id:"P-1005",name:"Kabir Joshi",phone:"9898044556",wa:"9898044556",email:"kabir.j@example.com",city:"Ahmedabad",addr:"Vastrapur",branch:"BR1",reg:M,photo:""},
+   {id:"P-1006",name:"Ananya Iyer",phone:"9724300918",wa:"9724300918",email:"ananya.i@example.com",city:"Ahmedabad",addr:"Paldi",branch:"BR1",reg:M,photo:""},
+   {id:"P-1007",name:"Devang Trivedi",phone:"9426512077",wa:"",email:"devang.t@example.com",city:"Gandhinagar",addr:"Sector 7",branch:"BR3",reg:M,photo:""},
+   {id:"P-1008",name:"Sara Fernandes",phone:"9638527410",wa:"9638527410",email:"sara.f@example.com",city:"Ahmedabad",addr:"Bodakdev",branch:"BR2",reg:M,photo:""}],
+  treatmentMaster:[
+   {n:"Consultation",cat:"Diagnostics",price:500,on:1,scope:"Franchise template"},{n:"Scaling & Polishing",cat:"Preventive",price:1500,on:1,scope:"Franchise template"},
+   {n:"Root Canal Treatment (RCT)",cat:"Endodontics",price:6500,on:1,scope:"Franchise template"},{n:"Zirconia Crown",cat:"Prosthodontics",price:9500,on:1,scope:"Franchise template"},
+   {n:"Dental Implant",cat:"Implantology",price:28000,on:1,scope:"Clinic local"},{n:"Tooth Extraction",cat:"Surgery",price:1500,on:1,scope:"Franchise template"},
+   {n:"Teeth Whitening",cat:"Cosmetic",price:8000,on:1,scope:"Clinic local"},{n:"Braces — Monthly Review",cat:"Orthodontics",price:2500,on:1,scope:"Clinic local"},
+   {n:"Composite Filling",cat:"Restorative",price:1800,on:1,scope:"Franchise template"},{n:"Kids Fluoride Application",cat:"Paediatric",price:900,on:0,scope:"Clinic local"}],
+  medicineMaster:[
+   {n:"Amoxicillin 500mg",t:"Tablet",on:1},{n:"Ibuprofen 400mg",t:"Tablet",on:1},{n:"Paracetamol 650mg",t:"Tablet",on:1},{n:"Metronidazole 400mg",t:"Tablet",on:1},
+   {n:"Chlorhexidine Mouthwash 150ml",t:"Syrup",on:1},{n:"Betadine Gargle 100ml",t:"Syrup",on:1},{n:"Clove Oil Gel",t:"Tube",on:1},{n:"Desensitising Tooth Gel",t:"Tube",on:1}],
+  treatments:[
+   {id:"T-501",pid:"P-1001",cid:"C-301",name:"Root Canal Treatment (RCT)",doctor:"DR1",branch:"BR1",status:"Ongoing",start:addDays(M,1),price:6500,priceHist:[{d:addDays(M,1),old:0,neu:6500,reason:"Initial agreed amount",by:"Dr. Meera Shah"}],sessions:[{d:addDays(M,1),work:"Access opening and pulp extirpation. Started today.",doctor:"DR1"},{d:addDays(M,8),work:"Cleaning, shaping and intracanal dressing.",doctor:"DR1"}]},
+   {id:"T-502",pid:"P-1001",cid:"C-301",name:"Zirconia Crown",doctor:"DR2",branch:"BR1",status:"Planned",start:"",price:9500,priceHist:[{d:addDays(M,1),old:0,neu:9500,reason:"Initial agreed amount",by:"Dr. Meera Shah"}],sessions:[]},
+   {id:"T-503",pid:"P-1002",cid:"C-302",name:"Scaling & Polishing",doctor:"DR3",branch:"BR3",status:"Completed",start:addDays(M,2),price:1500,priceHist:[{d:addDays(M,2),old:0,neu:1500,reason:"Initial agreed amount",by:"Dr. Kavita Desai"}],sessions:[{d:addDays(M,2),work:"Full-mouth scaling and polishing completed.",doctor:"DR3"}]},
+   {id:"T-504",pid:"P-1004",cid:"C-303",name:"Dental Implant",doctor:"DR2",branch:"BR2",status:"Ongoing",start:addDays(M,3),price:26500,priceHist:[{d:addDays(M,3),old:0,neu:28000,reason:"Initial agreed amount",by:"Dr. Arjun Patel"},{d:addDays(M,9),old:28000,neu:26500,reason:"Goodwill adjustment — healing cap included",by:"Dr. Arjun Patel"}],sessions:[{d:addDays(M,3),work:"Implant placed, 4.2 × 10mm. Sutures placed.",doctor:"DR2"},{d:addDays(M,10),work:"Suture removal, healing satisfactory.",doctor:"DR2"}]},
+   {id:"T-505",pid:"P-1005",cid:"C-304",name:"Teeth Whitening",doctor:"DR1",branch:"BR1",status:"On Hold",start:addDays(M,4),price:8000,priceHist:[{d:addDays(M,4),old:0,neu:8000,reason:"Initial agreed amount",by:"Dr. Meera Shah"}],sessions:[{d:addDays(M,4),work:"Session 1 of 2 completed.",doctor:"DR1"}]},
+   {id:"T-506",pid:"P-1006",cid:"C-305",name:"Composite Filling",doctor:"DR1",branch:"BR1",status:"Completed",start:addDays(M,5),price:1800,priceHist:[{d:addDays(M,5),old:0,neu:1800,reason:"Initial agreed amount",by:"Dr. Meera Shah"}],sessions:[{d:addDays(M,5),work:"Class II composite restored on 26.",doctor:"DR1"}]},
+   {id:"T-507",pid:"P-1003",cid:"C-306",name:"Tooth Extraction",doctor:"DR3",branch:"BR1",status:"Ongoing",start:addDays(M,6),price:1500,priceHist:[{d:addDays(M,6),old:0,neu:1500,reason:"Initial agreed amount",by:"Dr. Kavita Desai"}],sessions:[{d:addDays(M,6),work:"Impacted 48 assessed; extraction planned under LA.",doctor:"DR3"}]},
+   {id:"T-508",pid:"P-1008",cid:"C-307",name:"Braces — Monthly Review",doctor:"DR2",branch:"BR2",status:"Ongoing",start:addDays(M,2),price:2500,priceHist:[{d:addDays(M,2),old:0,neu:2500,reason:"Initial agreed amount",by:"Dr. Arjun Patel"}],sessions:[{d:addDays(M,2),work:"Wire change and elastics reviewed.",doctor:"DR2"}]}],
+  consultations:[
+   {id:"C-301",pid:"P-1001",d:addDays(M,1),doctor:"DR1",complaint:"Severe pain in lower right molar for 4 days, worse at night.",suggestion:"RCT advised for 46; zirconia crown after obturation."},
+   {id:"C-302",pid:"P-1002",d:addDays(M,2),doctor:"DR3",complaint:"Bleeding gums and deposits.",suggestion:"Scaling & polishing; oral hygiene instructions."},
+   {id:"C-303",pid:"P-1004",d:addDays(M,3),doctor:"DR2",complaint:"Missing lower left molar, wants fixed replacement.",suggestion:"Implant advised after CBCT review."},
+   {id:"C-304",pid:"P-1005",d:addDays(M,4),doctor:"DR1",complaint:"Dull, yellow teeth before wedding.",suggestion:"Two-session whitening; sensitivity counselling done."},
+   {id:"C-305",pid:"P-1006",d:addDays(M,5),doctor:"DR1",complaint:"Food lodgement between back teeth.",suggestion:"Composite filling; floss demonstration."},
+   {id:"C-306",pid:"P-1003",d:addDays(M,6),doctor:"DR3",complaint:"Pain and swelling near wisdom tooth.",suggestion:"Extraction of impacted 48 advised."},
+   {id:"C-307",pid:"P-1008",d:addDays(M,2),doctor:"DR2",complaint:"Braces review due.",suggestion:"Continue orthodontic review cycle."}],
+  // Ledger is append-only. type: payment | refund | discount | writeoff. allocations split one entry across treatments.
+  ledger:[
+   {id:"RCPT-9001",pid:"P-1001",d:addDays(M,1),type:"payment",method:"UPI",ref:"UPI/412209881",by:"Sneha Iyer",note:"RCT advance",alloc:[{tid:"T-501",amt:3000}]},
+   {id:"RCPT-9002",pid:"P-1002",d:addDays(M,2),type:"payment",method:"Cash",ref:"",by:"Sneha Iyer",note:"Paid in full",alloc:[{tid:"T-503",amt:1500}]},
+   {id:"RCPT-9003",pid:"P-1004",d:addDays(M,3),type:"payment",method:"Card",ref:"CARD ••4821",by:"Rahul Verma",note:"Implant stage 1",alloc:[{tid:"T-504",amt:15000}]},
+   {id:"RCPT-9004",pid:"P-1004",d:addDays(M,10),type:"payment",method:"UPI",ref:"UPI/413377120",by:"Rahul Verma",note:"Implant stage 2",alloc:[{tid:"T-504",amt:5000}]},
+   {id:"RCPT-9005",pid:"P-1005",d:addDays(M,4),type:"payment",method:"UPI",ref:"UPI/411902233",by:"Sneha Iyer",note:"Whitening session 1",alloc:[{tid:"T-505",amt:4000}]},
+   {id:"RCPT-9006",pid:"P-1006",d:addDays(M,5),type:"payment",method:"Cash",ref:"",by:"Sneha Iyer",note:"",alloc:[{tid:"T-506",amt:1800}]},
+   {id:"RCPT-9007",pid:"P-1006",d:addDays(M,5),type:"discount",method:"",ref:"",by:"Dr. Meera Shah",note:"Student discount approved",alloc:[{tid:"T-506",amt:0}],discNote:"Covered within agreed price review"},
+   {id:"RFD-7001",pid:"P-1005",d:addDays(M,6),type:"refund",method:"UPI",ref:"RFD/UPI/9921",by:"Nisha Rao",note:"Session 2 postponed by clinic — partial refund approved",linkedTo:"RCPT-9005",alloc:[{tid:"T-505",amt:500}]},
+   {id:"RCPT-9008",pid:"P-1001",d:addDays(M,8),type:"payment",method:"Cash",ref:"",by:"Sneha Iyer",note:"Second RCT visit",alloc:[{tid:"T-501",amt:1500}]},
+   {id:"RCPT-9009",pid:"P-1008",d:addDays(M,2),type:"payment",method:"Bank Transfer",ref:"NEFT/INB8812",by:"Rahul Verma",note:"Monthly review",alloc:[{tid:"T-508",amt:2500}]},
+   {id:"DSC-6001",pid:"P-1004",d:addDays(M,9),type:"discount",method:"",ref:"",by:"Nisha Rao",note:"Festive waiver approved by Clinic Admin",alloc:[{tid:"T-504",amt:1000}]}],
+  prescriptions:[
+   {id:"RX-201",pid:"P-1001",tid:"T-501",sidx:0,d:addDays(M,1),doctor:"DR1",rows:[{med:"Amoxicillin 500mg",t:"Tablet",m:1,a:0,n:1,days:5,sz:"Medium",instr:"After food"},{med:"Ibuprofen 400mg",t:"Tablet",m:1,a:1,n:1,days:3,sz:"Medium",instr:"After food, if pain"}]},
+   {id:"RX-202",pid:"P-1004",tid:"T-504",sidx:0,d:addDays(M,3),doctor:"DR2",rows:[{med:"Paracetamol 650mg",t:"Tablet",m:1,a:0,n:1,days:4,sz:"Medium",instr:"After food"},{med:"Chlorhexidine Mouthwash 150ml",t:"Syrup",m:0,a:0,n:0,days:0,sz:"Medium",instr:"Rinse twice daily, do not swallow"}]}],
+  followups:[
+   {id:"F-401",pid:"P-1001",tid:"T-501",kind:"Treatment",d:addDays(today(),2),status:"Due",notes:"RCT obturation review",by:"Dr. Meera Shah"},
+   {id:"F-402",pid:"P-1004",tid:"T-504",kind:"Treatment",d:addDays(today(),-2),status:"Due",notes:"Implant healing check — overdue",by:"Dr. Arjun Patel"},
+   {id:"F-403",pid:"P-1002",tid:"",kind:"Patient",d:addDays(today(),20),status:"Due",notes:"Six-month cleaning reminder",by:"Dr. Kavita Desai"},
+   {id:"F-404",pid:"P-1006",tid:"",kind:"Patient",d:addDays(today(),-10),status:"Completed",notes:"Post-filling sensitivity check done",by:"Sneha Iyer"},
+   {id:"F-405",pid:"P-1005",tid:"T-505",kind:"Treatment",d:addDays(today(),5),status:"Due",notes:"Whitening session 2 (on hold — confirm)",by:"Dr. Meera Shah"}],
+  products:[
+   {id:"I-101",name:"Lignocaine 2% Cartridges",pack:"Box",perPack:50,uom:"Piece",threshold:2,mode:"Automatic",supplier:"DentaSupplies India",containers:[
+     {cid:"I-101·B1·C1",batch:"LC-2409",exp:"2027-06-30",cost:900,st:"In Use",by:"Sneha Iyer",at:addDays(M,1)},{cid:"I-101·B1·C2",batch:"LC-2409",exp:"2027-06-30",cost:900,st:"Unopened"},{cid:"I-101·B2·C1",batch:"LC-2412",exp:"2027-11-30",cost:950,st:"Unopened"}]},
+   {id:"I-102",name:"Composite Resin Syringe 4g",pack:"Packet",perPack:1,uom:"Syringe",threshold:3,mode:"Manual",supplier:"MediDent Traders",containers:[
+     {cid:"I-102·B1·C1",batch:"CR-88",exp:addDays(today(),38),cost:700,st:"In Use",by:"Dr. Meera Shah",at:addDays(M,3)},{cid:"I-102·B1·C2",batch:"CR-88",exp:addDays(today(),38),cost:700,st:"Unopened"}]},
+   {id:"I-103",name:"Disposable Gloves (Nitrile)",pack:"Box",perPack:100,uom:"Piece",threshold:5,mode:"Hybrid",supplier:"DentaSupplies India",containers:[
+     {cid:"I-103·B1·C1",batch:"GL-221",exp:"2027-03-31",cost:450,st:"In Use",by:"Rahul Verma",at:addDays(M,2)},{cid:"I-103·B1·C2",batch:"GL-221",exp:"2027-03-31",cost:450,st:"Finished",by:"Rahul Verma",at:addDays(M,1),fin:addDays(M,5)}]},
+   {id:"I-104",name:"Alginate Impression Material 450g",pack:"Packet",perPack:1,uom:"Packet",threshold:2,mode:"Manual",supplier:"Gujarat Dental Depot",containers:[
+     {cid:"I-104·B1·C1",batch:"AL-517",exp:addDays(today(),18),cost:620,st:"Unopened"}]}],
+  movements:[
+   {d:addDays(M,1),type:"Container opened",detail:"Lignocaine 2% Cartridges — LC-2409 C1 started (not consumed)",by:"Sneha Iyer"},
+   {d:addDays(M,2),type:"Purchase",detail:"Disposable Gloves — batch GL-221, 2 containers",by:"Rahul Verma"},
+   {d:addDays(M,3),type:"Auto consumption",detail:"1 × Lignocaine cartridge linked to RCT session (T-501)",by:"System (Automatic)"},
+   {d:addDays(M,4),type:"Manual consumption",detail:"1 × Composite Resin Syringe used for filling (T-506)",by:"Dr. Meera Shah"},
+   {d:addDays(M,5),type:"Container finished",detail:"Disposable Gloves — GL-221 C2 marked finished",by:"Rahul Verma"}],
+  suppliers:[{n:"DentaSupplies India",contact:"Ahmedabad · 079-4000-1122",items:"Cartridges, gloves"},{n:"MediDent Traders",contact:"Satellite · 98250-77881",items:"Composite, crowns"},{n:"Gujarat Dental Depot",contact:"Gandhinagar · 079-232-4455",items:"Impression material"}],
+  audit:[
+   {d:addDays(M,9),actor:"Dr. Arjun Patel",action:"Treatment price changed",detail:"T-504 Dental Implant ₹28,000 → ₹26,500 — goodwill adjustment",scope:"Satellite"},
+   {d:addDays(M,9),actor:"Nisha Rao",action:"Discount approved",detail:"DSC-6001 ₹1,000 waiver on T-504",scope:"Satellite"},
+   {d:addDays(M,6),actor:"Nisha Rao",action:"Refund approved",detail:"RFD-7001 ₹500 against RCPT-9005",scope:"Navrangpura"},
+   {d:addDays(M,5),actor:"Rahul Verma",action:"Container finished",detail:"Gloves GL-221 C2",scope:"Satellite"},
+   {d:addDays(M,1),actor:"Sneha Iyer",action:"Patient registered",detail:"P-1001 Aarav Mehta",scope:"Navrangpura"}],
+  notifLog:[{d:addDays(M,8),to:"Aarav Mehta",ch:"WhatsApp (prototype)",msg:"Follow-up reminder — RCT review",st:"Queued (demo)"},{d:addDays(M,7),to:"Priya Nair",ch:"Email (prototype)",msg:"Implant healing check overdue",st:"Queued (demo)"},{d:addDays(M,6),to:"Staff — Navrangpura",ch:"In-app",msg:"Low stock: Lignocaine cartridges at threshold",st:"Shown"}],
+  settings:{consumption:"Hybrid",multiContainer:false,crossBranchSearch:false,franchisePatientDetail:false,reminderTime:"19:30",expiryWarnDays:45,recCost:true,recClinical:false,currency:"INR (₹)",timezone:"Asia/Kolkata",senderEmail:"care@smiledental.example",senderWa:"+91 98765 00000",channels:{email:true,whatsapp:true,sms:false},valuation:"FIFO (illustrative — pending confirmation)"}
+ };
+}
+let S; try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
+if(!S.settings) S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Browser storage is full — changes kept for this session only.")}};
+const audit=(action,detail)=>S.audit.unshift({d:today(),actor:actorName(),action,detail,scope:branchName(state.branch)});
+/* ---------- state ---------- */
+const ROLES={doctor:"Doctor",receptionist:"Receptionist",admin:"Clinic Admin",franchise:"Franchise Admin"};
+const state={role:"receptionist",view:"dash",arg:null,branch:"BR1",from:monthStart(),to:today(),ptab:"overview",search:"",pfilter:"all",theme:localStorage.getItem("dentaldesk-theme")||"light"};
+document.documentElement.dataset.theme=state.theme;
+const actorName=()=>({doctor:"Dr. Meera Shah",receptionist:"Sneha Iyer",admin:"Nisha Rao",franchise:"Vikram Shah"}[state.role]);
+const branchName=id=>(S.branches.find(b=>b.id===id)||{}).name||id;
+const pat=id=>S.patients.find(p=>p.id===id)||{name:id};
+const trt=id=>S.treatments.find(t=>t.id===id);
+const docName=id=>(S.doctors.find(d=>d.id===id)||{}).name||id;
+const hideMoney=()=>state.role==="receptionist"&&!S.settings.recCost;
+const money=n=>hideMoney()?"— hidden —":inr(n);
+/* Financial engine: outstanding = price − discounts − (payments − refunds). Write-offs reduce receivable separately. */
+/* Latest-first ordering: by last modification, then by addition. Stamps are assigned on render for any unstamped record. */
+if(!S.seq) S.seq=1;
+const STAMP_COLLS=["patients","consultations","treatments","ledger","prescriptions","followups","products","treatmentMaster","medicineMaster","suppliers","team"];
+function normStamps(){ STAMP_COLLS.forEach(k=>{(S[k]||[]).forEach(o=>{if(o&&typeof o==="object"&&o._c===undefined){o._c=S.seq;o._m=S.seq;S.seq++}})}); (S.products||[]).forEach(p=>(p.containers||[]).forEach(c=>{if(c._c===undefined){c._c=S.seq;c._m=S.seq;S.seq++}})); }
+const byLatest=(a,b)=>(((b._m||b._c||0))-((a._m||a._c||0)));
+const touch=o=>{if(o){o._m=++S.seq}};
+const latest=list=>[...list].sort(byLatest);
+const allocSum=(tid,type)=>S.ledger.filter(l=>l.type===type).reduce((a,l)=>a+(l.alloc||[]).filter(x=>x.tid===tid).reduce((x,y)=>x+Number(y.amt),0),0);
+const tPaid=t=>allocSum(t.id,"payment"), tRefund=t=>allocSum(t.id,"refund"), tDisc=t=>allocSum(t.id,"discount"), tWrite=t=>allocSum(t.id,"writeoff");
+const tNetPaid=t=>tPaid(t)-tRefund(t);
+const tDue=t=>Math.max(0, t.price - tDisc(t) - tNetPaid(t) - tWrite(t));
+const pDue=pid=>S.treatments.filter(t=>t.pid===pid).reduce((a,t)=>a+tDue(t),0);
+const inRange=d=>d>=state.from&&d<=state.to;
+const ledgerInRange=()=>S.ledger.filter(l=>inRange(l.d));
+const sumLedger=(type,rows)=> (rows||ledgerInRange()).filter(l=>l.type===type).reduce((a,l)=>a+(l.alloc||[]).reduce((x,y)=>x+Number(y.amt),0),0);
+const toast=m=>{const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2600)};
+const go=(view,arg)=>{state.view=view;state.arg=arg??null;if(view!=="profile")state.focusTx=[];render();window.scrollTo(0,0)};
+const stockCount=p=>p.containers.filter(c=>c.st!=="Finished").length;
+const expSoon=p=>p.containers.some(c=>c.st!=="Finished"&&c.exp&&c.exp<=addDays(today(),S.settings.expiryWarnDays));
+const lowStock=p=>stockCount(p)<=p.threshold;
+/* NAV: [view,label,icon,roles] */
+const NAV=[
+ ["dash","Dashboard","▦","doctor,receptionist,admin,franchise"],
+ ["patients","Patients","◉","doctor,receptionist,admin"],
+ ["consultations","Consultations","✎","doctor,admin"],
+ ["treatments","Treatments","✚","doctor,receptionist,admin"],
+ ["prescriptions","Prescriptions","℞","doctor,receptionist,admin"],
+ ["followups","Follow-ups","◷","doctor,receptionist,admin"],
+ ["payments","Payments & Refunds","₹","doctor,receptionist,admin"],
+ ["reports","Financial Reports","▤","doctor,admin,franchise"],
+ ["inventory","Products & Stock","▣","doctor,receptionist,admin"],
+ ["purchases","Purchases","⇩","receptionist,admin"],
+ ["containers","Container Tracking","▭","receptionist,admin,doctor"],
+ ["movements","Stock Movements","⇄","receptionist,admin"],
+ ["suppliers","Suppliers","⚑","receptionist,admin"],
+ ["masters","Masters","☰","doctor,admin"],
+ ["team","Team & Access","♟","admin,franchise"],
+ ["settings","Clinic Settings","⚙","admin,franchise"],
+ ["franchise","Franchise","♜","franchise,admin"],
+ ["notifications","Notifications","✉","admin,receptionist,doctor"],
+ ["audit","Audit Log","☰","admin,franchise"]];
+/* Detail screens reached by clicking a record are not sidebar items, but must never bounce to the dashboard. */
+const EXTRA_VIEWS={profile:["doctor","receptionist","admin"]};
+const can=v=>{if(EXTRA_VIEWS[v])return EXTRA_VIEWS[v].includes(state.role);const n=NAV.find(x=>x[0]===v);return n&&n[3].split(",").includes(state.role)};
+</script>
+<script>
+/* ---------- shared UI ---------- */
+const tag=(txt,cls="")=>`<span class="tag ${cls}">${esc(txt)}</span>`;
+const statusTag=s=>tag(s, s==="Completed"||s==="Finished"?"ok": s==="Ongoing"||s==="In Use"?"info": s==="On Hold"||s==="Planned"||s==="Unopened"||s==="Due"?"warn": s==="Cancelled"?"bad":"");
+const card=(label,val,sub="",view="")=>`<div class="card ${view?"click":""}" ${view?`onclick="go('${view}')" tabindex="0" role="button"`:''}><small>${label}</small><b>${val}</b>${sub?`<div class="d">${sub}</div>`:""}</div>`;
+const tbl=(heads,rows,empty="Nothing here yet.",foot="")=>`<div class="tblwrap"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")||`<tr><td colspan="${heads.length}" class="empty">${empty}</td></tr>`}</tbody>${foot}</table></div>`;
+const dateFilter=()=>`<div class="filters noprint"><label class="mut">From <input type="date" value="${state.from}" onchange="state.from=this.value;render()"></label><label class="mut">To <input type="date" value="${state.to}" onchange="state.to=this.value;render()"></label><button class="btn sm" onclick="state.from=monthStart();state.to=today();render()">This month</button><span class="mut">All figures use payment/adjustment date unless stated.</span></div>`;
+const fuStatus=f=> f.status!=="Due"?f.status : (f.d<today()?"Overdue": f.d===today()?"Due today":"Due");
+const fuTag=f=>{const s=fuStatus(f);return tag(s, s==="Completed"?"ok": s.startsWith("Overdue")?"bad": s==="Due today"?"warn":"info")};
+function render(){
+ normStamps();
+ if(!can(state.view)) state.view = state.role==="franchise" ? "franchise" : "dash";
+ const groups=[["Overview",["dash"]],["Patient Care",["patients","consultations","treatments","prescriptions","followups"]],["Finance",["payments","reports"]],["Inventory",["inventory","purchases","containers","movements","suppliers"]],["Administration",["masters","team","settings","franchise","notifications","audit"]]];
+ const overdue=S.followups.filter(f=>fuStatus(f).startsWith("Overdue")).length;
+ $("#side").innerHTML=`
+  <div class="logo"><div class="mk">✚</div><div><b>DentalDesk Pro</b><small>Smile Dental Group</small></div></div>
+  <label>Preview as role</label>
+  <select aria-label="Preview as role" onchange="state.role=this.value;state.view='dash';render()">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${state.role===k?"selected":""}>${v}</option>`).join("")}</select>
+  <label>Clinic / branch context</label>
+  <select aria-label="Branch context" onchange="state.branch=this.value;toast('Context: '+branchName(state.branch));render()">${state.role==="franchise"?`<option value="ALL" ${state.branch==="ALL"?"selected":""}>Franchise — all branches (consolidated)</option>`:""}${S.branches.map(b=>`<option value="${b.id}" ${state.branch===b.id?"selected":""}>${esc(b.name)} · ${esc(b.city)}</option>`).join("")}</select>
+  ${groups.map(([g,vs])=>{const items=vs.filter(v=>can(v));return items.length?`<div class="navh">${g}</div><nav>${items.map(v=>{const n=NAV.find(x=>x[0]===v);return `<a class="${state.view===v||(v==="patients"&&state.view==="profile")?"on":""}" onclick="go('${v}')"><span>${n[2]}</span>${n[1]}${v==="followups"&&overdue?`<span class="bd">${overdue}</span>`:""}</a>`}).join("")}</nav>`:""}).join("")}
+  <div class="sidefoot"><b style="color:#fff">Need help?</b><br>Demo data resets from Clinic Settings. Production database: <b>MySQL</b>.</div>`;
+ const titles={dash:["Dashboard",ROLES[state.role]+" · "+(state.branch==="ALL"?"Franchise consolidated":branchName(state.branch))],patients:["Patients","Search by ID, name or phone"],profile:["Patient Profile",""],consultations:["Consultations",""],treatments:["Treatments",""],prescriptions:["Prescriptions",""],followups:["Follow-ups",""],payments:["Payments & Refunds","Append-only ledger"],reports:["Financial Reports","Treatment-wise revenue & outstanding"],inventory:["Products & Stock",""],purchases:["Purchases","Batch-wise buying"],containers:["Container Tracking","Open ≠ consumed"],movements:["Stock Movement History",""],suppliers:["Suppliers","Expanded scope"],masters:["Treatment & Medicine Masters",""],team:["Team & Access","RBAC"],settings:["Clinic Settings",""],franchise:["Franchise / Organization",""],notifications:["Notifications","Prototype — no real messages sent"],audit:["Audit Log",""]};
+ const t=titles[state.view]||["DentalDesk Pro",""];
+ $("#hdr").innerHTML=`
+  <div class="crumb">${t[0]}<small>${esc(t[1])}</small></div>
+  <div class="search"><span>⌕</span><input id="gsearch" placeholder="Search patients by name, ID or phone…" value="${esc(state.search)}" oninput="globalSearch(this.value)" autocomplete="off"><div id="sres"></div></div>
+  <button class="iconbtn" title="Notifications" onclick="togglePop('notifpop')" aria-label="Notifications">🔔${overdue?'<span class="dot"></span>':""}</button>
+  <button class="iconbtn" id="themeBtn" title="Toggle dark mode" onclick="toggleTheme()" aria-label="Toggle dark mode">${state.theme==="dark"?"☀":"☾"}</button>
+  <div class="rel"><button class="btn" onclick="togglePop('userpop')">${esc(actorName())} · ${ROLES[state.role]} ▾</button><div id="userpop"></div></div>`;
+ $("#view").innerHTML=VIEWS[state.view]?VIEWS[state.view]():"<div class='box'>Coming soon.</div>";
+ if(state.view==="profile"&&(state.focusTx||[]).length){ setTimeout(()=>{const el=document.getElementById("tx-"+state.focusTx[0]); if(el&&el.scrollIntoView) el.scrollIntoView({block:"center",behavior:"smooth"})},60); }
+}
+function togglePop(id){const el=document.getElementById(id); if(!el) return; const open=el.innerHTML!==""; $$(".pop").forEach(p=>p.remove());
+ if(open) return;
+ if(id==="notifpop"){el.innerHTML=`<div class="pop"><div><b>Notifications</b></div>${S.notifLog.map(n=>`<div>${esc(n.msg)}<br><small class="mut">${esc(n.to)} · ${esc(n.ch)} · ${esc(n.st)}</small></div>`).join("")}<div><button class="btn sm" onclick="go('notifications')">Open notifications</button></div></div>`}
+ if(id==="userpop"){el.innerHTML=`<div class="pop"><div><b>${esc(actorName())}</b><br><small class="mut">${ROLES[state.role]} · ${state.branch==="ALL"?"Franchise scope":esc(branchName(state.branch))}</small></div><div><button class="btn sm" onclick="go('settings')">Clinic settings</button> <button class="btn sm" onclick="resetDemo()">Reset demo data</button></div></div>`}
+}
+function toggleTheme(){state.theme=state.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=state.theme;localStorage.setItem("dentaldesk-theme",state.theme);render();toast(state.theme==="dark"?"Dark theme on":"Light theme on")}
+function globalSearch(q){state.search=q;const box=$("#sres");if(!box)return;if(q.trim().length<2){box.innerHTML="";return}
+ const hits=S.patients.filter(p=>(p.name+" "+p.id+" "+p.phone).toLowerCase().includes(q.toLowerCase())).slice(0,6);
+ box.innerHTML=`<div class="sres">${hits.map(p=>`<a onclick="go('profile','${p.id}')"><b>${esc(p.name)}</b> · ${p.id}<small>${p.phone} · ${esc(p.city)} · Due ${money(pDue(p.id))}</small></a>`).join("")||'<a class="mut">No patients match. Phone duplicates return every match.</a>'}</div>`}
+function resetDemo(){if(confirm("Reset all demo data to the original fictional dataset?")){S=seed();save();render();toast("Demo data reset")}}
+function exportCSV(name,rows){const csv=rows.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=name;a.click();toast("Export downloaded (demo CSV)")}
+/* Modal engine: fields = [name,label,type,optionsOrAttrs,required] */
+function openModal(title,fields,onSave,wide=false,init=null){
+ $("#modal").innerHTML=`<div class="mb" onclick="if(event.target===this)closeModal()"><form class="md ${wide?"wide":""}" id="mform"><h2>${title}</h2><div class="f">${fields.map(f=>fieldHTML(f)).join("")}</div><div class="err" id="merr"></div><div class="mfoot"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn p">Save</button></div></form></div>`;
+ const form=$("#mform");
+ /* Wire Save FIRST: a failing init helper must never turn Save into a native submit/reload to the dashboard. */
+ form.onsubmit=e=>{e.preventDefault();const d={};new FormData(form).forEach((v,k)=>d[k]=v);form.querySelectorAll("select[multiple]").forEach(s=>d[s.name]=[...s.selectedOptions].map(o=>o.value));
+  const err=onSave(d,form); if(err){$("#merr").textContent=err;return} closeModal();save();render();};
+ if(init){try{init(form)}catch(err){console.error("Form init failed",err)}}
+}
+function fieldHTML([name,label,type="text",extra="",req=false]){
+ const reqCls=req?"req":"";
+ if(type==="select") return `<label><b class="${reqCls}">${label}</b><select name="${name}">${(extra||[]).map(o=>{const a=Array.isArray(o)?o:[o,o];return `<option value="${esc(a[0])}">${esc(a[1])}</option>`}).join("")}</select></label>`;
+ if(type==="multi") return `<label><b>${label}</b><select name="${name}" multiple size="5">${(extra||[]).map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join("")}</select><span class="hint">Ctrl/Cmd-click to select several treatments.</span></label>`;
+ if(type==="area") return `<label><b class="${reqCls}">${label}</b><textarea name="${name}" rows="3" ${extra}></textarea></label>`;
+ if(type==="check") return `<label class="chk"><input type="checkbox" name="${name}" value="1" ${extra}> ${label}</label>`;
+ if(type==="radio") return `<div><b style="font-size:12.5px">${label}</b><div style="display:flex;gap:16px;margin-top:4px">${(extra||[]).map(([v,l],i)=>`<label class="chk"><input type="radio" name="${name}" value="${v}" ${i===0?"checked":""}> ${l}</label>`).join("")}</div></div>`;
+ if(type==="file") return `<label><b>${label}</b><input type="file" name="${name}" accept="image/jpeg,image/png,image/webp" ${extra}><span class="hint">JPEG, PNG or WebP · max 5 MB · preview below. Production validates server-side and stores in secure object storage.</span><span id="photoprev"></span></label>`;
+ return `<label><b class="${reqCls}">${label}</b><input name="${name}" type="${type}" ${extra}></label>`;
+}
+function closeModal(){$("#modal").innerHTML=""}
+/* Field lookup by name attribute — never form.<name>, which collides with form built-ins (form.name, form.id, ...). */
+const fel=(form,n)=>form.querySelector('[name="'+n+'"]');
+/* Highlight follows the LAST MODIFIED treatment (session, price, prescription, payment, outcome...), not only newly added ones. */
+const markFocus=tid=>{ if(tid){ state.focusTx=[tid]; touch(trt(tid)); } };
+function confirmDo(msg,fn){if(confirm(msg)) {fn();save();render()}}
+</script>
+<script>
+/* ---------- VIEWS ---------- */
+const treatRows=(list)=>list.map(t=>`<tr class="clk" onclick="go('profile','${t.pid}')"><td><b>${esc(pat(t.pid).name)}</b><br><small class="mut">${t.pid}</small></td><td>${esc(t.name)}<br><small class="mut">${t.id} · ${esc(branchName(t.branch))}</small></td><td>${statusTag(t.status)}</td><td>${t.sessions.length}</td><td>${money(t.price)}</td><td>${money(tNetPaid(t))}</td><td class="${tDue(t)>0?"neg":""}">${money(tDue(t))}</td></tr>`);
+const twReport=()=>{const g={};S.treatments.forEach(t=>{const r=g[t.name]=g[t.name]||{c:0,val:0,disc:0,net:0,due:0};r.c++;r.val+=t.price;r.disc+=tDisc(t);r.net+=tNetPaid(t);r.due+=tDue(t)});return Object.entries(g).sort((a,b)=>b[1].val-a[1].val)};
+const VIEWS={
+dash(){
+ const rows=ledgerInRange(), gross=sumLedger("payment",rows), refunds=sumLedger("refund",rows), discs=sumLedger("discount",rows);
+ const netColl=gross-refunds, outAll=S.treatments.reduce((a,t)=>a+tDue(t),0);
+ const ongoing=S.treatments.filter(t=>t.status==="Ongoing"), low=S.products.filter(lowStock), exp=S.products.filter(expSoon);
+ const dueF=S.followups.filter(f=>["Due","Due today"].includes(fuStatus(f))), overF=S.followups.filter(f=>fuStatus(f).startsWith("Overdue"));
+ const newP=S.patients.filter(p=>inRange(p.reg)).length, todayColl=S.ledger.filter(l=>l.d===today()&&l.type==="payment").reduce((a,l)=>a+l.alloc.reduce((x,y)=>x+ +y.amt,0),0);
+ const head=`<div class="hrow"><div><h1>${state.role==="franchise"?"Franchise overview":state.role==="doctor"?"Good day, "+actorName():state.role==="admin"?"Clinic overview":"Today at the front desk"}</h1><p class="sub">${dIN(state.from)} – ${dIN(state.to)} · ${state.branch==="ALL"?"All branches (consolidated, aggregate only)":esc(branchName(state.branch))} · INR</p></div><div class="noprint"><button class="btn" onclick="go('patients')">Find patient</button> ${state.role!=="franchise"?`<button class="btn p" onclick="registerPatient()">+ Register patient</button>`:""}</div></div>${dateFilter()}`;
+ const treatWise=`<div class="box"><h3>Treatment-wise value & outstanding ${hideMoney()?'<span class="tag warn">Amounts hidden for this role</span>':""}</h3><div class="bars">${twReport().slice(0,5).map(([n,r])=>{const mx=Math.max(...twReport().map(x=>x[1].val),1);return `<div><span>${esc(n)}</span><span class="bar"><i style="width:${Math.round(r.val/mx*100)}%"></i></span><span class="right">${money(r.val)} · due ${money(r.due)}</span></div>`}).join("")}</div><button class="btn sm" onclick="go('reports')">Open full financial report →</button></div>`;
+ const fuBox=`<div class="box"><h3>Follow-ups needing attention</h3>${[...overF,...dueF].slice(0,5).map(f=>`<p style="margin:7px 0">${fuTag(f)} <b>${esc(pat(f.pid).name)}</b> — ${esc(f.notes)}<br><small class="mut">${dIN(f.d)} · ${f.kind}${f.tid?" · "+esc((trt(f.tid)||{}).name||""):""}</small></p>`).join("")||'<p class="mut">No follow-ups due.</p>'}<button class="btn sm" onclick="go('followups')">View all follow-ups</button></div>`;
+ const invBox=`<div class="box"><h3>Inventory alerts</h3>${low.map(p=>`<p style="margin:6px 0">${tag("Low stock","bad")} ${esc(p.name)} — ${stockCount(p)} container(s) left (threshold ${p.threshold})</p>`).join("")}${exp.map(p=>`<p style="margin:6px 0">${tag("Expiry soon","warn")} ${esc(p.name)} — earliest batch expires ${dIN(p.containers.filter(c=>c.st!=="Finished").map(c=>c.exp).sort()[0])}</p>`).join("")}${!low.length&&!exp.length?'<p class="mut">Stock healthy.</p>':""}<button class="btn sm" onclick="go('inventory')">Open inventory</button></div>`;
+ if(state.role==="franchise") return head+`<div class="cards">${card("Franchisees / branches","2 / 4","Shah Dental LLP · Patel Dental LLP","franchise")}${card("Patients (network)",S.patients.length,"Aggregate only — no patient detail","franchise")}${card("Treatment value",money(S.treatments.reduce((a,t)=>a+t.price,0)),"Current agreed value","reports")}${card("Net collections",money(netColl),"Payments − refunds, selected period","reports")}${card("Outstanding",money(outAll),"Across permitted branches","reports")}${card("Ongoing treatments",ongoing.length,"","treatments")}</div>`+treatWise+`<div class="box"><h3>Branch comparison</h3><p class="sub">Patient-level clinical detail stays at the clinic unless explicitly granted (Settings → Franchise privacy).</p></div>`+VIEWS.franchise(true);
+ if(state.role==="receptionist") return head+`<div class="cards">${card("Payments collected today",money(todayColl),"Cash + UPI + card + transfer","payments")}${card("New registrations",newP,"Selected period","patients")}${card("Follow-ups due / overdue",dueF.length+" / "+overF.length,"","followups")}${card("Patients with balance due",new Set(S.treatments.filter(t=>tDue(t)>0).map(t=>t.pid)).size,hideMoney()?"Visibility off in settings":"See Payments","payments")}${card("Low-stock products",low.length,"Update stock before "+S.settings.reminderTime,"inventory")}${card("Ongoing treatments",ongoing.length,"Across doctors","treatments")}</div>
+ <div class="box noprint"><h3>Quick actions</h3><button class="btn p" onclick="registerPatient()">Register patient</button> <button class="btn" onclick="go('patients')">Search patient</button> <button class="btn" onclick="paymentModal()">Record payment</button> <button class="btn" onclick="go('followups')">Follow-ups</button> <button class="btn" onclick="go('containers')">Update containers</button> <button class="btn" onclick="purchaseModal()">Add purchase</button></div>
+ <div class="grid2"><div>${fuBox}</div><div>${invBox}</div></div>
+ <h2>Ongoing treatments</h2>${tbl(["Patient","Treatment","Status","Sessions","Agreed","Collected","Due"],treatRows(ongoing),"No ongoing treatments.")}`;
+ if(state.role==="doctor") return head+`<div class="cards">${card("Ongoing treatments",ongoing.length,"","treatments")}${card("Completed",S.treatments.filter(t=>t.status==="Completed").length,"All time","treatments")}${card("Treatment value",money(S.treatments.reduce((a,t)=>a+t.price,0)),"Current agreed, selected scope","reports")}${card("Net collections",money(netColl),"If financial view permitted","payments")}${card("Outstanding receivables",money(outAll),"Including completed-with-balance","reports")}${card("Follow-ups overdue",overF.length,"Needs review","followups")}</div><div class="grid3"><div>${treatWise}</div><div>${fuBox}</div></div><h2>Recent consultations</h2>${tbl(["Date","Patient","Complaint","Suggestion"],S.consultations.slice().reverse().slice(0,5).map(c=>`<tr class="clk" onclick="go('profile','${c.pid}')"><td>${dIN(c.d)}</td><td><b>${esc(pat(c.pid).name)}</b></td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td></tr>`))}<h2>Ongoing treatments</h2>${tbl(["Patient","Treatment","Status","Sessions","Agreed","Collected","Due"],treatRows(ongoing))}`;
+ /* admin */
+ const spend=S.products.reduce((a,p)=>a+p.containers.reduce((x,c)=>x+c.cost,0),0), stockVal=S.products.reduce((a,p)=>a+p.containers.filter(c=>c.st!=="Finished").reduce((x,c)=>x+c.cost,0),0);
+ return head+`<div class="cards">${card("Total patients",S.patients.length,newP+" new in period","patients")}${card("Active team",S.team.filter(x=>x.on).length,"Doctors + staff","team")}${card("Ongoing / completed",ongoing.length+" / "+S.treatments.filter(t=>t.status==="Completed").length,"","treatments")}${card("Treatment value",money(S.treatments.reduce((a,t)=>a+t.price,0)),"","reports")}${card("Net collections",money(netColl),"Gross "+money(gross),"payments")}${card("Outstanding",money(outAll),"","reports")}${card("Discounts / refunds",money(discs)+" / "+money(refunds),"Selected period","reports")}${card("Stock value / spend",inr(stockVal)+" / "+inr(spend),"Valuation: "+S.settings.valuation,"inventory")}</div><div class="grid3"><div>${treatWise}</div><div>${invBox}</div></div><div class="grid2"><div>${fuBox}</div><div class="box"><h3>Recent audit activity</h3>${S.audit.slice(0,5).map(a=>`<p style="margin:7px 0"><b>${esc(a.action)}</b> — ${esc(a.detail)}<br><small class="mut">${esc(a.actor)} · ${dIN(a.d)} · ${esc(a.scope)}</small></p>`).join("")}<button class="btn sm" onclick="go('audit')">Open audit log</button></div></div>`;
+},
+patients(){
+ const q=state.search.toLowerCase();
+ let list=S.patients.filter(p=>!q||(p.name+" "+p.id+" "+p.phone).toLowerCase().includes(q));
+ if(state.pfilter==="due") list=list.filter(p=>pDue(p.id)>0);
+ if(state.pfilter==="ongoing") list=list.filter(p=>S.treatments.some(t=>t.pid===p.id&&t.status==="Ongoing"));
+ if(state.pfilter==="followup") list=list.filter(p=>S.followups.some(f=>f.pid===p.id&&fuStatus(f)!=="Completed"));
+ list=latest(list);
+ return `<div class="hrow"><div><h1>Patients</h1><p class="sub">${list.length} record(s). Duplicate phone numbers are allowed — patient ID is the identity.</p></div><button class="btn p noprint" onclick="registerPatient()">+ Register patient</button></div>
+ <div class="filters noprint"><input id="patSearch" placeholder="Search name, patient ID or phone…" value="${esc(state.search)}" oninput="patientSearchInput(this)" style="min-width:260px"><select onchange="state.pfilter=this.value;render()"><option value="all" ${state.pfilter==="all"?"selected":""}>All patients</option><option value="due" ${state.pfilter==="due"?"selected":""}>With outstanding balance</option><option value="ongoing" ${state.pfilter==="ongoing"?"selected":""}>With ongoing treatment</option><option value="followup" ${state.pfilter==="followup"?"selected":""}>With open follow-up</option></select></div>
+ ${tbl(["Patient","Phone / WhatsApp","City · Branch","Last visit","Next follow-up","Ongoing","Outstanding"],list.map(p=>{const ts=S.treatments.filter(t=>t.pid===p.id);const last=ts.flatMap(t=>t.sessions.map(s=>s.d)).sort().pop()||p.reg;const nf=S.followups.filter(f=>f.pid===p.id&&f.status==="Due").sort((a,b)=>a.d.localeCompare(b.d))[0];
+  return `<tr class="clk" onclick="go('profile','${p.id}')"><td><div style="display:flex;gap:10px;align-items:center">${p.photo?`<img class="avatar" src="${p.photo}" alt="">`:`<span class="avatar">${esc(p.name.split(" ").map(x=>x[0]).slice(0,2).join(""))}</span>`}<span><b>${esc(p.name)}</b><br><small class="mut">${p.id}</small></span></div></td><td>${esc(p.phone)}${p.wa&&p.wa!==p.phone?`<br><small class="mut">WA ${esc(p.wa)}</small>`:""}</td><td>${esc(p.city)}<br><small class="mut">${esc(branchName(p.branch))}</small></td><td>${dIN(last)}</td><td>${nf?dIN(nf.d)+" "+fuTag(nf):"—"}</td><td>${ts.filter(t=>t.status==="Ongoing").length}</td><td class="${pDue(p.id)>0?"neg":""}">${money(pDue(p.id))}</td></tr>`}),"No patients match this search/filter.")}`;
+},
+profile(){
+ const p=pat(state.arg); if(!p.id&&!S.patients.includes(p)) return `<div class="box">Patient not found. <button class="btn" onclick="go('patients')">Back to patients</button></div>`;
+ const ts=latest(S.treatments.filter(t=>t.pid===p.id)), cs=latest(S.consultations.filter(c=>c.pid===p.id)), due=pDue(p.id);
+ const tabs=[["overview","Overview"],["consultations","Consultations ("+cs.length+")"],["treatments","Treatments ("+ts.length+")"],["payments","Payments"],["prescriptions","Prescriptions"],["timeline","Timeline"]];
+ let body="";
+ if(state.ptab==="overview") body=`<div class="grid2"><div class="box"><h3>Contact & identity</h3><p><b>${esc(p.name)}</b> · ${p.id}<br>Phone ${esc(p.phone)}${p.wa?` · WhatsApp ${esc(p.wa)}`:""}<br>${esc(p.email||"No email")}<br>${esc(p.addr||"")} ${esc(p.city)}<br><span class="mut">Branch: ${esc(branchName(p.branch))} · Registered ${dIN(p.reg)}</span></p></div><div class="box"><h3>Open treatments</h3>${ts.filter(t=>["Ongoing","On Hold","Planned"].includes(t.status)).map(t=>`<p style="margin:6px 0">${statusTag(t.status)} <b>${esc(t.name)}</b> — due ${money(tDue(t))} <button class="btn sm" onclick="sessionModal('${t.id}')">Add session</button></p>`).join("")||'<p class="mut">No open treatments.</p>'}</div></div><div class="box"><h3>Returning patient — what is this visit for?</h3><p class="mut">Continuing a treatment, or starting something new? Multiple treatments may run at the same time.</p><div class="noprint"><button class="btn p" onclick="continueModal('${p.id}')">Continue a live treatment</button> <button class="btn" onclick="consultModal('${p.id}')">Start a new consultation</button></div></div>`;
+ if(state.ptab==="consultations") body=tbl(["Date","Doctor","Patient complaints","Doctor suggested","Linked treatments"],cs.map(c=>`<tr><td>${dIN(c.d)}</td><td>${esc(docName(c.doctor))}</td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td><td>${ts.filter(t=>t.cid===c.id).map(t=>esc(t.name)).join(", ")||"—"}</td></tr>`),"No consultations yet.");
+ if(state.ptab==="treatments") body=ts.map(t=>treatmentCard(t)).join("")||'<div class="box empty">No treatments yet. Create a consultation to add one.</div>';
+ if(state.ptab==="payments") body=tbl(["Date","Receipt / ID","Type","Method","Allocated to","Amount"],S.ledger.filter(l=>l.pid===p.id).slice().reverse().map(l=>`<tr><td>${dIN(l.d)}</td><td>${l.id}${l.linkedTo?`<br><small class="mut">Linked to ${l.linkedTo}</small>`:""}</td><td>${tag(l.type,l.type==="refund"?"bad":l.type==="payment"?"ok":"warn")}</td><td>${esc(l.method||"—")}</td><td>${l.alloc.map(a=>esc((trt(a.tid)||{}).name||a.tid)).join(", ")}</td><td class="${l.type==="refund"?"neg":""}">${l.type==="refund"?"−":""}${money(l.alloc.reduce((a,x)=>a+ +x.amt,0))}</td></tr>`),"No payments yet.");
+ if(state.ptab==="prescriptions") body=tbl(["Date","Doctor","Medicines","Action"],S.prescriptions.filter(r=>r.pid===p.id).map(r=>`<tr><td>${dIN(r.d)}</td><td>${esc(docName(r.doctor))}</td><td>${r.rows.map(x=>esc(x.med)).join(", ")}</td><td><button class="btn sm" onclick="openRx('${r.id}')">Preview / print</button></td></tr>`),"No prescriptions yet.");
+ if(state.ptab==="timeline"){const ev=[...cs.map(c=>({d:c.d,x:"Consultation — "+c.complaint})),...ts.flatMap(t=>t.sessions.map(s=>({d:s.d,x:"Session ("+t.name+") — "+s.work}))),...S.ledger.filter(l=>l.pid===p.id).map(l=>({d:l.d,x:l.type+" "+l.id+" — "+money(l.alloc.reduce((a,y)=>a+ +y.amt,0))})),...S.followups.filter(f=>f.pid===p.id).map(f=>({d:f.d,x:"Follow-up — "+f.notes}))].sort((a,b)=>b.d.localeCompare(a.d));
+  body=`<div class="box"><h3>Patient timeline</h3><div class="tl">${ev.map(e=>`<div><b>${dIN(e.d)}</b><br>${esc(e.x)}</div>`).join("")||'<p class="mut">No activity yet.</p>'}</div></div>`}
+ return `<div class="hrow"><div style="display:flex;gap:14px;align-items:center">${p.photo?`<img class="avatar" style="width:64px;height:64px" src="${p.photo}" alt="Patient photo">`:`<span class="avatar" style="width:64px;height:64px;font-size:20px">${esc(p.name.split(" ").map(x=>x[0]).slice(0,2).join(""))}</span>`}<div><h1>${esc(p.name)}</h1><p class="sub">${p.id} · ${esc(p.phone)} · ${esc(p.city)} · ${esc(branchName(p.branch))}</p></div></div><div class="noprint"><button class="btn" onclick="go('patients')">← Patients</button> <button class="btn" onclick="consultModal('${p.id}')">New consultation</button> <button class="btn" onclick="treatmentModal('${p.id}')">Add treatment</button> <button class="btn" onclick="followupModal('${p.id}')">Schedule follow-up</button> <button class="btn p" onclick="paymentModal('${p.id}')">Record payment</button></div></div>
+ <div class="cards">${card("Outstanding balance",money(due),due>0?"Collect or formally write off (Admin)":"Settled")}${card("Active treatments",ts.filter(t=>t.status==="Ongoing").length,ts.filter(t=>t.status==="On Hold").length+" on hold")}${card("Last visit",dIN(ts.flatMap(t=>t.sessions.map(s=>s.d)).sort().pop()||p.reg),"")}${card("Next follow-up",(()=>{const f=S.followups.filter(x=>x.pid===p.id&&x.status==="Due").sort((a,b)=>a.d.localeCompare(b.d))[0];return f?dIN(f.d):"—"})(),"")}</div>
+ <div class="tabs noprint">${tabs.map(([k,l])=>`<button class="${state.ptab===k?"on":""}" onclick="state.ptab='${k}';render()">${l}</button>`).join("")}<button onclick="go('prescriptions')">+ New prescription</button></div>${body}`;
+}
+};
+function treatmentCard(t){
+ const p=pat(t.pid);
+ const focused=(state.focusTx||[]).includes(t.id);
+ return `<div class="box" id="tx-${t.id}" ${focused?'style="outline:2px solid var(--pri);outline-offset:2px;background:var(--priSoft)"':""}><div class="hrow" style="margin-bottom:6px"><div><b>${esc(t.name)}</b> ${statusTag(t.status)} ${focused?tag("Last modified","info"):""}<br><small class="mut">${t.id} · ${esc(p.name)} · ${esc(docName(t.doctor))} · ${esc(branchName(t.branch))}${t.start?" · Started "+dIN(t.start):""}</small></div><div class="noprint">${t.status!=="Completed"&&t.status!=="Cancelled"?`<button class="btn sm" onclick="sessionModal('${t.id}')">Add session</button> <button class="btn sm" onclick="priceModal('${t.id}')">Change price</button> <button class="btn sm" onclick="completeModal('${t.id}')">Complete</button> <button class="btn sm" onclick="sessionOutcomeModal('${t.id}')">Edit session outcome</button>`:""} <button class="btn sm" onclick="discountModal('${t.id}')">Discount / write-off</button> <button class="btn sm" onclick="followupModal('${t.pid}','${t.id}')">Follow-up</button></div></div>
+ <div class="kv"><div><small>Agreed value</small><b>${money(t.price)}</b></div><div><small>Discounts / waivers</small><b>${money(tDisc(t))}</b></div><div><small>Net collected (paid − refunds)</small><b>${money(tNetPaid(t))}</b></div><div><small>Outstanding</small><b class="${tDue(t)>0?"neg":""}">${money(tDue(t))}</b></div><div><small>Paid (gross)</small><b>${money(tPaid(t))}</b></div><div><small>Refunded</small><b>${money(tRefund(t))}</b></div></div>
+ <details style="margin-top:10px"><summary><b>Price history</b> (${t.priceHist.length}) — original preserved, never overwritten</summary>${t.priceHist.map(h=>`<p class="mut" style="margin:5px 0">${dIN(h.d)}: ${h.old?money(h.old)+" → ":""}<b>${money(h.neu)}</b> — ${esc(h.reason)} (${esc(h.by)})</p>`).join("")}</details>
+ <details open><summary><b>Sessions</b> (${t.sessions.length}) — amount paid and medicines per session</summary>${t.sessions.map((s,i)=>{const rxs=S.prescriptions.filter(r=>r.tid===t.id&&r.sidx===i&&r.rows.some(x=>x.med));return `<div style="border-top:1px solid var(--line);padding:8px 0"><p style="margin:2px 0"><b>Session ${i+1}</b> · ${dIN(s.d)} · ${esc(docName(s.doctor))}${s.outcome==="last"?' · <span class="tag ok">Final session</span>':s.outcome==="followup"?' · <span class="tag info">Follow-up required</span>':""}<br>${esc(s.work)}<br><span class="mut">Amount paid in this session: <b>${s.amt?money(s.amt)+(s.method?" ("+esc(s.method)+")":""):"— none recorded"}</b></span>${rxs.length?`<br><span class="mut">Medicines prescribed:</span> ${rxs.map(r=>r.rows.filter(x=>x.med).map(x=>esc(x.med)+(x.t==="Tablet"?" ×"+(((+x.m||0)+(+x.a||0)+(+x.n||0))*(+x.days||0)):" ("+x.sz+")")).join(", ")).join(" · ")} <button class="btn sm" onclick="openRx('${rxs[0].id}')">View prescription</button>`:`<br><span class="mut">Medicines prescribed: none</span>`}</p><div class="noprint"><button class="btn sm" onclick="addSessionRx('${t.id}',${i})">Add prescription</button> <button class="btn sm" onclick="sessionOutcomeModal('${t.id}',${i})">Edit session ${i+1} outcome</button></div></div>`}).join("")||'<p class="mut">No sessions yet.</p>'}</details></div>`;
+}
+</script>
+<script>
+Object.assign(VIEWS,{
+consultations(){return `<div class="hrow"><div><h1>Consultations</h1><p class="sub">One consultation can link zero, one or many treatments. Consultations stay in patient history.</p></div><button class="btn p noprint" onclick="consultModal()">+ New consultation</button></div>`+tbl(["Date","Patient","Doctor","Patient complaints","Doctor suggested","Treatments"],latest(S.consultations).map(c=>`<tr class="clk" onclick="go('profile','${c.pid}')"><td>${dIN(c.d)}</td><td><b>${esc(pat(c.pid).name)}</b><br><small class="mut">${c.pid}</small></td><td>${esc(docName(c.doctor))}</td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td><td>${S.treatments.filter(t=>t.cid===c.id).length}</td></tr>`))},
+treatments(){const sts=["All","Planned","Ongoing","On Hold","Completed","Cancelled"];const f=state.arg||"All";const list=latest(S.treatments.filter(t=>f==="All"||t.status===f));
+ return `<div class="hrow"><div><h1>Treatments</h1><p class="sub">Multiple treatments per patient can be ongoing at once. Completing a treatment does not require zero balance.</p></div><button class="btn p noprint" onclick="treatmentModal()">+ Add treatment</button></div><div class="filters noprint">${sts.map(s=>`<button class="btn sm ${f===s?"p":""}" onclick="go('treatments','${s}')">${s}</button>`).join("")}</div>`+tbl(["Patient","Treatment","Status","Sessions","Agreed","Net collected","Outstanding"],treatRows(list),"No treatments in this status.")},
+prescriptions(){return `<div class="hrow"><div><h1>Prescriptions</h1><p class="sub">Tablet quantity = selected time slots × days. Tubes/syrups use size only (Small / Medium / Large).</p></div><button class="btn p noprint" onclick="newRxModal()">+ New prescription</button></div>`+tbl(["Date","Patient","Treatment","Doctor","Medicines","Preview"],latest(S.prescriptions).map(r=>`<tr><td>${dIN(r.d)}</td><td><b>${esc(pat(r.pid).name)}</b></td><td>${r.tid?esc((trt(r.tid)||{}).name||"—"):(r.cid?"Consultancy":"—")}</td><td>${esc(docName(r.doctor))}</td><td>${r.rows.map(x=>esc(x.med)+(x.t==="Tablet"?" ×"+(((+x.m||0)+(+x.a||0)+(+x.n||0))*(+x.days||0)):" ("+x.sz+")")).join("<br>")}</td><td><button class="btn sm" onclick="openRx('${r.id}')">EN / हिं / ગુજ</button></td></tr>`),"No prescriptions yet.")},
+followups(){const list=latest(S.followups);
+ return `<div class="hrow"><div><h1>Follow-ups</h1><p class="sub">Patient-level and treatment-level. Interval must be a positive number; date is calculated for you.</p></div><button class="btn p noprint" onclick="followupModal()">+ Schedule follow-up</button></div>`+tbl(["Due date","Status","Patient","Type","Notes","Created by","Actions"],list.map(f=>`<tr><td>${dIN(f.d)}</td><td>${fuTag(f)}</td><td><b class="clk" style="cursor:pointer" onclick="go('profile','${f.pid}')">${esc(pat(f.pid).name)}</b></td><td>${f.kind}${f.tid?`<br><small class="mut">${esc((trt(f.tid)||{}).name||"")}</small>`:""}</td><td>${esc(f.notes)}</td><td>${esc(f.by)}</td><td class="noprint">${f.status==="Due"?`<button class="btn sm" onclick="fuAct('${f.id}','Completed')">Complete</button> <button class="btn sm" onclick="fuAct('${f.id}','Rescheduled')">Reschedule</button> <button class="btn sm danger" onclick="fuAct('${f.id}','Cancelled')">Cancel</button>`:""}</td></tr>`))},
+payments(){
+ return `<div class="hrow"><div><h1>Payments & Refunds</h1><p class="sub">Append-only ledger — entries are never edited or deleted. A refund is a new entry linked to its original payment. One payment can be split across several treatments (proposed allocation, O-07).</p></div><div class="noprint"><button class="btn" onclick="refundModal()">Record refund</button> <button class="btn p" onclick="paymentModal()">+ Record payment</button></div></div>${dateFilter()}
+ <div class="cards">${card("Gross collected",money(sumLedger("payment")),"Payment date basis")}${card("Refunds",money(sumLedger("refund")),"Shown separately, never netted silently")}${card("Net collections",money(sumLedger("payment")-sumLedger("refund")),"Payments − refunds")}${card("Discounts / waivers",money(sumLedger("discount")),"Distinct from price changes")}${card("Outstanding (all time)",money(S.treatments.reduce((a,t)=>a+tDue(t),0)),"After allocations & write-offs")}</div>`
+ +tbl(["Date","Receipt / Refund ID","Patient","Type","Method / Ref","Allocated to","Amount","Recorded by"],latest(S.ledger).map(l=>`<tr><td>${dIN(l.d)}</td><td>${l.id}${l.linkedTo?`<br><small class="mut">↳ linked to ${l.linkedTo}</small>`:""}</td><td><b style="cursor:pointer" onclick="go('profile','${l.pid}')">${esc(pat(l.pid).name)}</b></td><td>${tag(l.type,l.type==="refund"?"bad":l.type==="payment"?"ok":"warn")}</td><td>${esc(l.method||"—")}${l.ref?`<br><small class="mut">${esc(l.ref)}</small>`:""}</td><td>${l.alloc.map(a=>`${esc((trt(a.tid)||{}).name||a.tid)} (${money(a.amt)})`).join("<br>")}<br><small class="mut">${esc(l.note||"")}</small></td><td class="${l.type==="refund"?"neg":""}">${l.type==="refund"?"−":""}${money(l.alloc.reduce((a,x)=>a+ +x.amt,0))}</td><td>${esc(l.by)}</td></tr>`))
+ +`<p class="hint">Receipt printing: use a patient profile → Payments tab, then browser Print. GST/tax invoice rules are an open decision (O-12) — no tax invoice is claimed here.</p>`},
+reports(){
+ const rows=twReport(); const tot=rows.reduce((a,[,r])=>({c:a.c+r.c,val:a.val+r.val,disc:a.disc+r.disc,net:a.net+r.net,due:a.due+r.due}),{c:0,val:0,disc:0,net:0,due:0});
+ const byMethod={}; ledgerInRange().filter(l=>l.type==="payment").forEach(l=>byMethod[l.method]=(byMethod[l.method]||0)+l.alloc.reduce((a,x)=>a+ +x.amt,0));
+ const byDoc={}; S.treatments.forEach(t=>{const r=byDoc[docName(t.doctor)]=byDoc[docName(t.doctor)]||{c:0,val:0,net:0,due:0};r.c++;r.val+=t.price;r.net+=tNetPaid(t);r.due+=tDue(t)});
+ return `<div class="hrow"><div><h1>Financial Reports</h1><p class="sub">Definitions: Treatment value = current agreed amount · Net amount due = value − discounts/waivers · Net collections = payments − refunds (payment-date basis) · Outstanding = net due − net collections − write-offs.</p></div><button class="btn noprint" onclick="exportCSV('treatment-wise-report.csv',[['Treatment','Cases','Treatment value','Discounts','Net due','Net collections','Outstanding'],...twReport().map(([n,r])=>[n,r.c,r.val,r.disc,r.val-r.disc,r.net,r.due])])">Export CSV ↓</button></div>${dateFilter()}
+ <h2>Treatment-wise revenue & outstanding</h2>${tbl(["Treatment type","Cases","Treatment value","Discounts / waivers","Net amount due","Net collections","Outstanding"],rows.map(([n,r])=>`<tr><td><b>${esc(n)}</b></td><td>${r.c}</td><td>${money(r.val)}</td><td>${money(r.disc)}</td><td>${money(r.val-r.disc)}</td><td>${money(r.net)}</td><td class="${r.due>0?"neg":""}">${money(r.due)}</td></tr>`),"No treatments yet.",`<tfoot><tr><td>Total</td><td>${tot.c}</td><td>${money(tot.val)}</td><td>${money(tot.disc)}</td><td>${money(tot.val-tot.disc)}</td><td>${money(tot.net)}</td><td>${money(tot.due)}</td></tr></tfoot>`)}
+ <div class="grid2"><div><h2>Collections by payment method</h2>${tbl(["Method","Collected (period)"],Object.entries(byMethod).map(([m,v])=>`<tr><td>${esc(m)}</td><td>${money(v)}</td></tr>`),"No collections in period.")}</div>
+ <div><h2>Doctor-wise performance</h2>${tbl(["Doctor","Treatments","Value","Collected","Outstanding"],Object.entries(byDoc).map(([d,r])=>`<tr><td>${esc(d)}</td><td>${r.c}</td><td>${money(r.val)}</td><td>${money(r.net)}</td><td>${money(r.due)}</td></tr>`))}</div></div>
+ <h2>Patient-wise outstanding</h2>${tbl(["Patient","Phone","Ongoing","Outstanding","Action"],latest(S.patients.filter(p=>pDue(p.id)>0)).map(p=>`<tr class="clk" onclick="go('profile','${p.id}')"><td><b>${esc(p.name)}</b> <small class="mut">${p.id}</small></td><td>${esc(p.phone)}</td><td>${S.treatments.filter(t=>t.pid===p.id&&t.status==="Ongoing").length}</td><td class="neg">${money(pDue(p.id))}</td><td><button class="btn sm" onclick="event.stopPropagation();paymentModal('${p.id}')">Collect</button></td></tr>`),"No outstanding balances. ")}
+ <h2>Refunds & discounts (period)</h2>${tbl(["Date","ID","Patient","Kind","Amount","Reason"],latest(ledgerInRange().filter(l=>["refund","discount","writeoff"].includes(l.type))).map(l=>`<tr><td>${dIN(l.d)}</td><td>${l.id}</td><td>${esc(pat(l.pid).name)}</td><td>${tag(l.type,"warn")}</td><td>${money(l.alloc.reduce((a,x)=>a+ +x.amt,0))}</td><td>${esc(l.note||"")}</td></tr>`),"None in selected period.")}`;
+},
+inventory(){
+ const spend=S.products.reduce((a,p)=>a+p.containers.reduce((x,c)=>x+c.cost,0),0), val=S.products.reduce((a,p)=>a+p.containers.filter(c=>c.st!=="Finished").reduce((x,c)=>x+c.cost,0),0);
+ return `<div class="hrow"><div><h1>Products & Stock</h1><p class="sub">Containers are counted separately from units inside each pack. Opening a container never deducts its full quantity.</p></div><div class="noprint"><button class="btn" onclick="productModal()">+ New product</button> <button class="btn p" onclick="purchaseModal()">+ Record purchase</button></div></div>
+ <div class="cards">${card("Purchase expenditure (all batches)",inr(spend),"Sum of container purchase costs")}${card("Current stock value",inr(val),"Unfinished containers · "+S.settings.valuation)}${card("Clinic consumption mode",S.settings.consumption,"Product rules can override")}${card("Low stock",S.products.filter(lowStock).length,"At/below reorder threshold","containers")}${card("Expiring ≤ "+S.settings.expiryWarnDays+"d",S.products.filter(expSoon).length,"Batch-wise expiry","containers")}</div>`
+ +latest(S.products).map(p=>`<div class="box"><div class="hrow" style="margin-bottom:6px"><div><b>${esc(p.name)}</b> ${lowStock(p)?tag("Reorder","bad"):""} ${expSoon(p)?tag("Expiry soon","warn"):""}<br><small class="mut">${p.id} · ${esc(p.pack)} · ${p.perPack} ${esc(p.uom)} per pack · Reorder at ≤ ${p.threshold} · Mode: ${esc(p.mode)} · Supplier: ${esc(p.supplier)}</small></div><div class="noprint"><button class="btn sm" onclick="startNext('${p.id}')">Start next container</button> <button class="btn sm" onclick="finishCurrent('${p.id}')">Mark current finished</button> <button class="btn sm" onclick="consumeModal('${p.id}')">Log manual use</button></div></div>
+ ${tbl(["Container","Batch","Expiry","Cost / container","State","Opened / finished by"],latest(p.containers).map(c=>`<tr><td>${esc(c.cid)}</td><td>${esc(c.batch)}</td><td>${dIN(c.exp)} ${c.st!=="Finished"&&c.exp<=addDays(today(),S.settings.expiryWarnDays)?tag("Soon","warn"):""}</td><td>${inr(c.cost)}</td><td>${statusTag(c.st)}</td><td>${c.by?esc(c.by)+" · "+dIN(c.at)+(c.fin?" → finished "+dIN(c.fin):"" ):"—"}</td></tr>`))}<p class="hint">Available: ${stockCount(p)} container(s) ≈ ${stockCount(p)*p.perPack} ${esc(p.uom)} (unit balance inside an opened container is an open decision, O-05).</p></div>`).join("")},
+purchases(){return `<div class="hrow"><div><h1>Purchases</h1><p class="sub">Every purchase creates a distinct batch with its own expiry and cost — batches are never merged.</p></div><button class="btn p noprint" onclick="purchaseModal()">+ Record purchase</button></div>`+tbl(["Product","Batch","Containers","Expiry","Cost each","Batch total","Supplier"],S.products.flatMap(p=>{const bs={};p.containers.forEach(c=>{(bs[c.batch]=bs[c.batch]||[]).push(c)});return Object.entries(bs).map(([b,cs])=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(b)}</td><td>${cs.length}</td><td>${dIN(cs[0].exp)}</td><td>${inr(cs[0].cost)}</td><td>${inr(cs.reduce((a,c)=>a+c.cost,0))}</td><td>${esc(p.supplier)}</td></tr>`)}))},
+containers(){return `<div class="hrow"><div><h1>Container Tracking</h1><p class="sub">Lifecycle: Unopened → In Use → Finished. Default: one active container per product (configurable in Settings). Opening ≠ consumed.</p></div></div>`+latest(S.products).map(p=>`<div class="box"><h3>${esc(p.name)}</h3><p class="mut">In use: ${p.containers.filter(c=>c.st==="In Use").length} · Unopened: ${p.containers.filter(c=>c.st==="Unopened").length} · Finished: ${p.containers.filter(c=>c.st==="Finished").length}</p><div class="noprint" style="margin-bottom:8px"><button class="btn sm p" onclick="startNext('${p.id}')">▶ Start using next container</button> <button class="btn sm" onclick="finishCurrent('${p.id}')">Mark current container as finished</button></div>${tbl(["Container","Batch","State","History"],latest(p.containers).map(c=>`<tr><td>${esc(c.cid)}</td><td>${esc(c.batch)} · exp ${dIN(c.exp)}</td><td>${statusTag(c.st)}</td><td>${c.by?"Opened by "+esc(c.by)+" on "+dIN(c.at)+(c.fin?" · Finished "+dIN(c.fin):""):"Not opened yet"}</td></tr>`))}</div>`).join("")},
+movements(){return `<div class="hrow"><div><h1>Stock Movement History</h1><p class="sub">Append-only movement ledger: purchases, openings, finishes, manual/auto consumption and corrections.</p></div><button class="btn noprint" onclick="exportCSV('stock-movements.csv',[['Date','Type','Detail','By'],...S.movements.map(m=>[m.d,m.type,m.detail,m.by])])">Export CSV ↓</button></div>`+tbl(["Date","Type","Detail","By"],S.movements.slice().reverse().map(m=>`<tr><td>${dIN(m.d)}</td><td>${tag(m.type,m.type.includes("consumption")?"info":m.type==="Purchase"?"ok":"")}</td><td>${esc(m.detail)}</td><td>${esc(m.by)}</td></tr>`))},
+suppliers(){return `<div class="hrow"><div><h1>Suppliers</h1><p class="sub">Expanded scope — supplier records used on purchases.</p></div><button class="btn p noprint" onclick="supplierModal()">+ Add supplier</button></div>`+tbl(["Supplier","Contact","Supplies"],latest(S.suppliers).map(s=>`<tr><td><b>${esc(s.n)}</b></td><td>${esc(s.contact)}</td><td>${esc(s.items)}</td></tr>`))},
+masters(){
+ return `<div class="hrow"><div><h1>Treatment & Medicine Masters</h1><p class="sub">Franchise templates with clinic-local overrides (proposed, O-02). Inactive items cannot be newly selected.</p></div><div class="noprint"><button class="btn" onclick="medicineModal()">+ Add medicine</button> <button class="btn p" onclick="masterModal()">+ Add treatment</button></div></div>
+ <h2>Treatment Master</h2>${tbl(["Treatment","Category","Default price","Scope","Status","Action"],latest(S.treatmentMaster.map((m,i)=>({...m,_orig:i}))).map(m=>`<tr><td><b>${esc(m.n)}</b></td><td>${esc(m.cat)}</td><td>${inr(m.price)}</td><td>${esc(m.scope)}</td><td>${m.on?tag("Active","ok"):tag("Inactive","bad")}</td><td><button class="btn sm" onclick="toggleMaster(${m._orig})">${m.on?"Deactivate":"Activate"}</button></td></tr>`))}
+ <h2>Medicine Master</h2>${tbl(["Medicine","Type","Status","Action"],latest(S.medicineMaster.map((m,i)=>({...m,_orig:i}))).map(m=>`<tr><td><b>${esc(m.n)}</b></td><td>${tag(m.t,"info")}</td><td>${m.on?tag("Active","ok"):tag("Inactive","bad")}</td><td><button class="btn sm" onclick="toggleMed(${m._orig})">${m.on?"Deactivate":"Activate"}</button></td></tr>`))}`;
+},
+team(){
+ const perms=[["Patient registration","Optional","Yes","Yes","Configurable"],["Patient profile & history","Yes","Configurable","Yes","Aggregate only"],["Consultation & treatments","Yes","View only","Yes","Aggregate only"],["Prescriptions","Yes","View/print if allowed","Yes","No"],["Payment collection","Configurable","Yes","Yes","Aggregate"],["Refund / discount / write-off","Configurable","Configurable","Yes — approver","Policy"],["Inventory & containers","Configurable","Configurable","Yes","Branch aggregate"],["Masters & settings","Limited","No","Yes","Franchise templates"],["Users & roles","No","No","Clinic scope","Franchise scope"],["Reports & export","Clinical/financial","Operational","Clinic-wide","Consolidated"]];
+ return `<div class="hrow"><div><h1>Team & Access</h1><p class="sub">Permissions are assigned to roles and scoped by organization → franchisee → clinic/branch. Enforced in API as well as UI in production.</p></div><button class="btn p noprint" onclick="inviteModal()">+ Invite user</button></div>
+ ${tbl(["User","Role","Branch scope","Status"],latest(S.team).map(u=>`<tr><td><b>${esc(u.n)}</b></td><td>${tag(u.r,u.r==="Doctor"?"info":u.r.includes("Admin")?"warn":"")}</td><td>${esc(u.b)}</td><td>${u.on?tag("Active","ok"):tag("Inactive","bad")}</td></tr>`))}
+ <h2>Permission matrix (starting proposal — configurable)</h2><div class="tblwrap perm"><table><thead><tr><th>Screen / operation</th><th>Doctor</th><th>Receptionist</th><th>Clinic Admin</th><th>Franchise Admin</th></tr></thead><tbody>${perms.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+ <div class="box"><h3>Receptionist visibility</h3><div class="setrow"><span>Receptionist can see treatment costs & outstanding balances</span><label class="switch"><input type="checkbox" ${S.settings.recCost?"checked":""} onchange="S.settings.recCost=this.checked;save();toast('Saved — switch role to Receptionist to preview');render()"><i></i></label></div><div class="setrow"><span>Receptionist can view clinical notes (view-only)</span><label class="switch"><input type="checkbox" ${S.settings.recClinical?"checked":""} onchange="S.settings.recClinical=this.checked;save();render()"><i></i></label></div></div>`;
+},
+settings(){
+ const st=S.settings;
+ return `<h1>Clinic Settings</h1><p class="sub">Changes save immediately to this browser demo. In production these are per-clinic rows in MySQL <span class="tag">clinic_settings</span>.</p>
+ <div class="grid2"><div class="box"><h3>Clinic profile & branding</h3><p><b>Smile Dental Care</b> — Navrangpura (Head)<br><span class="mut">CG Road, Ahmedabad · care@smiledental.example · +91 98765 00000</span></p><p class="mut">Logo/branding appears on prescriptions & receipts (print preview). Currency ${esc(st.currency)} · Timezone ${esc(st.timezone)}.</p>
+ <h3>Inventory consumption</h3><div class="filters"><select onchange="S.settings.consumption=this.value;save();toast('Consumption mode: '+this.value);render()">${["Manual","Automatic","Hybrid"].map(m=>`<option ${st.consumption===m?"selected":""}>${m}</option>`).join("")}</select></div>
+ <p class="hint"><b>Manual:</b> staff log use. <b>Automatic:</b> mapped items deduct on session. <b>Hybrid:</b> automatic for mapped products, manual otherwise. The session form shows the effective rule; the system must never double-deduct.</p>
+ <div class="setrow"><span>Allow multiple containers In Use per product (O-06)</span><label class="switch"><input type="checkbox" ${st.multiContainer?"checked":""} onchange="S.settings.multiContainer=this.checked;save();render()"><i></i></label></div>
+ <div class="f"><label><b>Daily inventory reminder time</b><input type="time" value="${st.reminderTime}" onchange="S.settings.reminderTime=this.value;save();toast('Reminder time saved')"></label>
+ <label><b>Expiry warning period (days)</b><input type="number" min="1" value="${st.expiryWarnDays}" onchange="S.settings.expiryWarnDays=+this.value;save();render()"></label>
+ <label><b>Stock valuation basis (O-08, unconfirmed)</b><select onchange="S.settings.valuation=this.value;save();render()">${["FIFO (illustrative — pending confirmation)","Weighted average (illustrative — pending confirmation)"].map(v=>`<option ${st.valuation===v?"selected":""}>${v}</option>`).join("")}</select></label></div></div>
+ <div class="box"><h3>Notifications (prototype)</h3><div class="f"><label><b>Sender email</b><input value="${esc(st.senderEmail)}" onchange="S.settings.senderEmail=this.value;save()"></label><label><b>Sender WhatsApp number</b><input value="${esc(st.senderWa)}" onchange="S.settings.senderWa=this.value;save()"></label></div>
+ ${[["email","Email"],["whatsapp","WhatsApp"],["sms","SMS / text"]].map(([k,l])=>`<div class="setrow"><span>${l} channel</span><label class="switch"><input type="checkbox" ${st.channels[k]?"checked":""} onchange="S.settings.channels['${k}']=this.checked;save();render()"><i></i></label></div>`).join("")}
+ <p class="hint">No real messages are sent in this prototype. Delivery history is under Notifications.</p>
+ <h3>Franchise privacy & sharing</h3>
+ <div class="setrow"><span>Cross-branch patient search (O-01, default off)</span><label class="switch"><input type="checkbox" ${st.crossBranchSearch?"checked":""} onchange="S.settings.crossBranchSearch=this.checked;save();render()"><i></i></label></div>
+ <div class="setrow"><span>Franchise Admin can view patient-level detail (O-03, default off)</span><label class="switch"><input type="checkbox" ${st.franchisePatientDetail?"checked":""} onchange="S.settings.franchisePatientDetail=this.checked;save();render()"><i></i></label></div>
+ <p class="hint">Branch stock transfers are a future placeholder (O-04) and are not enabled.</p></div></div>
+ <div class="box"><h3>Demo data</h3><p class="mut">Reset restores the original fictional dataset. Production data lives in MySQL — never in browser storage.</p><button class="btn danger" onclick="resetDemo()">Reset demo data</button></div>`;
+},
+franchise(embedded=false){
+ const rows=S.branches.map(b=>{const ts=S.treatments.filter(t=>t.branch===b.id);return {b,pts:S.patients.filter(p=>p.branch===b.id).length,val:ts.reduce((a,t)=>a+t.price,0),net:ts.reduce((a,t)=>a+tNetPaid(t),0),due:ts.reduce((a,t)=>a+tDue(t),0),on:ts.filter(t=>t.status==="Ongoing").length}});
+ const tot=rows.reduce((a,r)=>({val:a.val+r.val,net:a.net+r.net,due:a.due+r.due}),{val:0,net:0,due:0});
+ return `${embedded?"":`<div class="hrow"><div><h1>Franchise / Organization</h1><p class="sub">Hierarchy: SaaS Platform → Franchise Brand (Smile Dental Group) → Franchisee / Clinic Account → Clinic / Branch. Consolidated figures only within granted scope.</p></div></div>`}
+ <div class="cards">${card("Franchise brand","Smile Dental Group","Ahmedabad, Gujarat")}${card("Franchisees","2","Shah Dental LLP · Patel Dental LLP")}${card("Branches",S.branches.length,"2 owned + 2 franchisee")}${card("Consolidated treatment value",money(tot.val),"","reports")}${card("Consolidated net collections",money(tot.net),"","reports")}${card("Consolidated outstanding",money(tot.due),"","reports")}</div>
+ ${tbl(["Branch","Owner type","Patients","Ongoing","Treatment value","Net collections","Outstanding"],rows.map(r=>`<tr><td><b>${esc(r.b.name)}</b><br><small class="mut">${esc(r.b.city)}</small></td><td>${esc(r.b.type)}</td><td>${r.pts}</td><td>${r.on}</td><td>${money(r.val)}</td><td>${money(r.net)}</td><td class="${r.due>0?"neg":""}">${money(r.due)}</td></tr>`),"",`<tfoot><tr><td colspan="4">Network total</td><td>${money(tot.val)}</td><td>${money(tot.net)}</td><td>${money(tot.due)}</td></tr></tfoot>`)}
+ <div class="box"><h3>Privacy boundary</h3><p class="mut">Franchise Admin sees <b>aggregate</b> reporting by default. Patient-level clinical access is <b>${S.settings.franchisePatientDetail?"explicitly granted in Settings":"not granted"}</b> (O-03). Cross-branch patient search is <b>${S.settings.crossBranchSearch?"on":"off"}</b> (O-01). Catalogue templates: franchise templates with clinic-local overrides (O-02, proposed).</p></div>`;
+},
+notifications(){
+ return `<div class="hrow"><div><h1>Notifications</h1><p class="sub">Prototype representation only — no real email, WhatsApp or SMS is sent. Channels are configured in Clinic Settings.</p></div><button class="btn p noprint" onclick="notifModal()">+ Queue demo notification</button></div>
+ <div class="cards">${card("Email",S.settings.channels.email?"Configured":"Off",S.settings.senderEmail)}${card("WhatsApp",S.settings.channels.whatsapp?"Configured":"Off",S.settings.senderWa)}${card("SMS / text",S.settings.channels.sms?"Configured":"Off","Provider unconfirmed (O-09)")}${card("Inventory reminder","Daily "+S.settings.reminderTime,"Staff stock-update reminder")}</div>`
+ +tbl(["Date","Recipient","Channel","Message","Status"],S.notifLog.map(n=>`<tr><td>${dIN(n.d)}</td><td>${esc(n.to)}</td><td>${esc(n.ch)}</td><td>${esc(n.msg)}</td><td>${tag(n.st,"info")}</td></tr>`))},
+audit(){return `<div class="hrow"><div><h1>Audit Log</h1><p class="sub">Actor, timestamp, action, record and scope. Audit records are append-only in production MySQL.</p></div><button class="btn noprint" onclick="exportCSV('audit-log.csv',[['Date','Actor','Action','Detail','Scope'],...S.audit.map(a=>[a.d,a.actor,a.action,a.detail,a.scope])])">Export CSV ↓</button></div>`+tbl(["Date","Actor","Action","Detail","Scope / branch"],S.audit.map(a=>`<tr><td>${dIN(a.d)}</td><td>${esc(a.actor)}</td><td><b>${esc(a.action)}</b></td><td>${esc(a.detail)}</td><td>${esc(a.scope)}</td></tr>`))}
+});
+</script>
+<script>
+/* ---------- ACTIONS ---------- */
+let photoData="";
+function registerPatient(){
+ photoData="";
+ openModal("Register Patient",[
+  ["name","Patient name","text",'required autocomplete="name"',true],["phone","Phone number","tel",'required pattern="[0-9+ ]{10,15}"',true],
+  ["same","Same as phone number (WhatsApp)","check",""],["wa","WhatsApp number (optional)","tel",'inputmode="tel"'],
+  ["email","Email","email","required",true],["city","City","text","required",true],["addr","Address (optional)","area",""],
+  ["photo","Patient photograph — camera or upload","file","capture"]],
+ d=>{
+  if(!d.name.trim()||!d.phone.trim()||!d.email.includes("@")||!d.city.trim()) return "Please fill name, a valid phone, email and city.";
+  const id="P-"+(1001+S.patients.length);
+  S.patients.push({id,name:d.name.trim(),phone:d.phone.trim(),wa:d.same?d.phone.trim():(d.wa||"").trim(),email:d.email.trim(),city:d.city.trim(),addr:d.addr||"",branch:state.branch==="ALL"?"BR1":state.branch,reg:today(),photo:photoData});
+  audit("Patient registered",id+" "+d.name); toast("Patient registered: "+id); state.ptab="overview"; setTimeout(()=>go("profile",id),50); return null;
+ },false,form=>{
+  form.phone.addEventListener("input",()=>{const hits=S.patients.filter(p=>p.phone===form.phone.value.trim());const e=$("#merr");e.style.color="var(--warn)";e.textContent=hits.length?`Possible duplicate: this phone is already used by ${hits.map(p=>p.name+" ("+p.id+")").join(", ")}. Duplicates are allowed (e.g. family) — you can still save.`:""});
+  form.same.addEventListener("change",()=>{if(form.same.checked) form.wa.value=form.phone.value});
+  form.photo.addEventListener("change",()=>{const f=form.photo.files[0];if(!f)return;
+   if(!["image/jpeg","image/png","image/webp"].includes(f.type)){toast("Only JPEG, PNG or WebP images");form.photo.value="";return}
+   if(f.size>5*1024*1024){toast("Photo must be 5 MB or smaller");form.photo.value="";return}
+   const img=new Image(); img.onload=()=>{const c=document.createElement("canvas");c.width=c.height=160;c.getContext("2d").drawImage(img,0,0,160,160);photoData=c.toDataURL("image/jpeg",.72);$("#photoprev").innerHTML=`<img class="avatar" style="width:64px;height:64px" src="${photoData}" alt="Photo preview"> <span class="hint">Preview — replace by choosing another file.</span>`}; img.src=URL.createObjectURL(f)});
+ });
+}
+function consultModal(pid){
+ /* Searchable dropdown (not a list): type, click a result, configure that treatment inline. Several allowed. */
+ const picks=[]; const consultRx=[]; const combinedRx=[];
+ const newRxRow=()=>({med:"",t:"Tablet",m:1,a:0,n:1,days:5,sz:"Medium",instr:"",food:"after",assign:""});
+ const rxQty=r=>r.t==="Tablet"?(((+r.m||0)+(+r.a||0)+(+r.n||0))*(+r.days||0)):0;
+ const rxRowHTML=(scope,i,j,r)=>`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;border-top:1px dashed var(--line);padding-top:6px;margin-top:6px">
+  <label class="hint">Medicine<br><input list="medlistModal" value="${esc(r.med)}" data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="med" placeholder="Search medicine…" style="min-width:150px"></label>
+  <label class="hint">Type<br><select data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="t">${["Tablet","Tube","Syrup"].map(t=>`<option ${r.t===t?"selected":""}>${t}</option>`).join("")}</select></label>
+  ${r.t==="Tablet"?`<label class="chk"><input type="checkbox" ${r.m?"checked":""} data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="m"> Morning</label><label class="chk"><input type="checkbox" ${r.a?"checked":""} data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="a"> Afternoon</label><label class="chk"><input type="checkbox" ${r.n?"checked":""} data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="n"> Night</label><label class="hint">Days<br><input type="number" min="1" value="${r.days}" data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="days" style="width:64px"></label><span class="tag info">Qty ${rxQty(r)}</span>`
+  :`<label class="hint">Size<br><select data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="sz">${["Small","Medium","Large"].map(s=>`<option ${r.sz===s?"selected":""}>${s}</option>`).join("")}</select></label>`}
+  <label class="chk"><input type="radio" name="cfood_${scope}_${i}_${j}" ${r.food==="before"?"checked":""} data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="food" data-v="before"> Before eating</label>
+  <label class="chk"><input type="radio" name="cfood_${scope}_${i}_${j}" ${r.food!=="before"?"checked":""} data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="food" data-v="after"> After eating</label>
+  <label class="hint">Instructions<br><input value="${esc(r.instr)}" data-rx="${scope}" data-i="${i}" data-j="${j}" data-f="instr" placeholder="Optional note"></label>
+  <button type="button" class="btn sm danger" data-rxrm="${scope}" data-i="${i}" data-j="${j}">Remove</button></div>`;
+ const wireRx=(root,getRows,rerender)=>{
+  root.querySelectorAll("[data-rx]").forEach(el=>{ const upd=()=>{ const rows=getRows(+el.dataset.i); const r=rows[+el.dataset.j]; if(!r) return; const f=el.dataset.f;
+     if(f==="food") r.food=el.dataset.v; else if(["m","a","n"].includes(f)) r[f]=el.checked?1:0; else if(f==="days") r[f]=+el.value; else r[f]=el.value;
+     if(f==="t") rerender(); };
+   el.addEventListener("input",upd); el.addEventListener("change",upd); });
+  root.querySelectorAll("[data-rxrm]").forEach(b=>b.addEventListener("click",()=>{ getRows(+b.dataset.i).splice(+b.dataset.j,1); rerender(); }));
+  root.querySelectorAll("[data-rxadd]").forEach(b=>b.addEventListener("click",()=>{ getRows(+b.dataset.i).push(newRxRow()); rerender(); }));
+ };
+ openModal("New Consultation",[
+  ["pid","Patient","select",S.patients.map(p=>[p.id,p.name+" · "+p.id]),true],
+  ["doctor","Consulting doctor","select",S.doctors.map(d=>[d.id,d.name])],
+  ["complaint","Patient complaints","area","required",true],["suggestion","Doctor suggested","area","required",true],
+  ["addTx","Add treatment?","radio",[["yes","Yes"],["no","No"]]],
+  ["treatSearch","Add treatments from this consultation (optional)","text",'placeholder="Type to search treatments… e.g. Root Canal" autocomplete="off"'],
+  ["newname","Or add a new treatment to the master (authorised roles)","text",""],["newprice","Treatment price (₹)","number",'min="0"'],
+  ["charge","Consultancy charges (₹)","number",'min="0" value="500"'],["cpaid","Amount paid (₹)","number",'min="0" value="0"'],["cmethod","Payment method","select",["Cash","UPI","Card","Bank Transfer"]],
+  ["goTx","After saving, go to the Treatments tab (treatments added / done in this consultancy)","check","checked"]],
+ d=>{
+  if(!d.complaint.trim()||!d.suggestion.trim()) return "Complaints and doctor suggestions are required.";
+  const cid=uid("C"); const addedIds=[];
+  if(d.addTx==="no"){
+   const charge=+d.charge||0, paidAmt=+d.cpaid||0;
+   if(paidAmt>charge) return "Amount paid cannot be more than the consultancy charges.";
+   S.consultations.push({id:cid,pid:d.pid,d:today(),doctor:d.doctor,complaint:d.complaint,suggestion:d.suggestion});
+   const nt={id:uid("T"),pid:d.pid,cid,name:"Consultation",doctor:d.doctor,branch:pat(d.pid).branch,status:"Completed",start:today(),price:charge,priceHist:[{d:today(),old:0,neu:charge,reason:"Consultancy charges",by:actorName()}],sessions:[{d:today(),work:"Consultation only — no treatment required.",doctor:d.doctor,outcome:"last",amt:paidAmt,method:paidAmt>0?d.cmethod:""}]};
+   S.treatments.push(nt); addedIds.push(nt.id);
+   if(paidAmt>0) S.ledger.push({id:uid("RCPT"),pid:d.pid,d:today(),type:"payment",method:d.cmethod,ref:"",by:actorName(),note:"Consultancy charges payment",alloc:[{tid:nt.id,amt:paidAmt}]});
+   const cRxRows=consultRx.filter(r=>r.med.trim()); if(cRxRows.length) S.prescriptions.push({id:uid("RX"),pid:d.pid,tid:nt.id,cid,sidx:0,d:today(),doctor:d.doctor,rows:cRxRows.map(r=>({...r,med:r.med.trim()}))});
+   audit("Consultation created (no treatment)",cid+" for "+pat(d.pid).name+" · charges "+inr(charge)); toast(charge-paidAmt>0?`Consultation saved. Outstanding ${inr(charge-paidAmt)}`:"Consultation saved. Charges settled");
+   state.focusTx=addedIds; state.ptab=d.goTx?"treatments":"consultations"; setTimeout(()=>go("profile",d.pid),50); return null;
+  }
+  S.consultations.push({id:cid,pid:d.pid,d:today(),doctor:d.doctor,complaint:d.complaint,suggestion:d.suggestion});
+  picks.forEach(pk=>{
+   const nt={id:uid("T"),pid:d.pid,cid,name:pk.name,doctor:d.doctor,branch:pat(d.pid).branch,status:pk.start==="yes"?"Ongoing":"Planned",start:pk.start==="yes"?today():"",price:+pk.price||0,priceHist:[{d:today(),old:0,neu:+pk.price||0,reason:"Initial agreed amount",by:actorName()}],sessions:pk.start==="yes"&&pk.work.trim()?[{d:today(),work:pk.work.trim(),doctor:d.doctor,outcome:pk.outcome||"followup",amt:+pk.amt||0,method:+pk.amt>0?pk.method:""}]:[]};
+   S.treatments.push(nt); addedIds.push(nt.id);
+   if(pk.start==="yes" && +pk.amt>0){ const rid=uid("RCPT"); S.ledger.push({id:rid,pid:d.pid,d:today(),type:"payment",method:pk.method,ref:"",by:actorName(),note:"First session payment · "+pk.name,alloc:[{tid:nt.id,amt:+pk.amt}]}); }
+   if(pk.start==="yes" && pk.outcome==="last"){ const rem=tDue(nt); if(rem>0 && pk.remain!=="keep"){ const kind=pk.remain==="writeoff"?"writeoff":"discount"; S.ledger.push({id:uid(kind==="writeoff"?"WO":"DSC"),pid:d.pid,d:today(),type:kind,method:"",ref:"",by:actorName(),note:"Remaining balance on final first session — "+kind,alloc:[{tid:nt.id,amt:rem}]}); } nt.status="Completed"; }
+   if(!((pk.start==="yes"&&pk.outcome==="last")) && +pk.funum>0 && (pk.start!=="yes"||pk.outcome==="followup")){ const fdt=followDateFrom(pk.funum,pk.fuunit); S.followups.push({id:uid("F"),pid:d.pid,tid:nt.id,kind:"Treatment",d:fdt,status:"Due",notes:"Follow-up for "+pk.name,by:actorName()}); }
+   const rxRows=(pk.rx||[]).filter(r=>r.med.trim()); if(rxRows.length){ const rxRec={id:uid("RX"),pid:d.pid,tid:nt.id,cid,d:today(),doctor:d.doctor,rows:rxRows.map(r=>({...r,med:r.med.trim()}))}; if(pk.start==="yes"&&nt.sessions.length) rxRec.sidx=0; S.prescriptions.push(rxRec); }
+  });
+  if(d.newname.trim()){ if(state.role==="receptionist") return "Receptionists cannot add master treatments in this demo."; S.treatmentMaster.push({n:d.newname.trim(),cat:"General",price:+d.newprice||0,on:1,scope:"Clinic local"}); const nt2={id:uid("T"),pid:d.pid,cid,name:d.newname.trim(),doctor:d.doctor,branch:pat(d.pid).branch,status:"Planned",start:"",price:+d.newprice||0,priceHist:[{d:today(),old:0,neu:+d.newprice||0,reason:"Initial agreed amount",by:actorName()}],sessions:[]}; S.treatments.push(nt2); addedIds.push(nt2.id); audit("Treatment master added",d.newname.trim()) }
+  /* Combined prescription: each medicine may be marked against a treatment; unmarked goes against the consultancy. */
+  const cRows=combinedRx.filter(r=>r.med.trim());
+  if(cRows.length){ const groups={}; cRows.forEach(r=>{ const k=(r.assign===""||r.assign===undefined||r.assign===null)?"__consult":String(r.assign); (groups[k]=groups[k]||[]).push({...r,med:r.med.trim()}); });
+   Object.entries(groups).forEach(([k,rs])=>{ const rec={id:uid("RX"),pid:d.pid,cid,d:today(),doctor:d.doctor,rows:rs}; if(k!=="__consult"&&addedIds[+k]){ rec.tid=addedIds[+k]; const pk=picks[+k]; const nt=S.treatments.find(t=>t.id===rec.tid); if(pk&&pk.start==="yes"&&nt&&nt.sessions.length) rec.sidx=0; } S.prescriptions.push(rec); }); }
+  audit("Consultation created",cid+" for "+pat(d.pid).name+(picks.length?" · "+picks.length+" treatment(s)":"")); toast("Consultation saved"+(picks.length?` with ${picks.length} treatment(s)`:"")); state.focusTx=addedIds; state.ptab=d.goTx?"treatments":"consultations"; setTimeout(()=>go("profile",d.pid),50); return null;
+ },true,form=>{
+  if(pid) fel(form,"pid").value=pid;
+  const search=fel(form,"treatSearch");
+  /* Radio toggle: Yes shows the treatment picker, No shows consultancy charges. */
+  const secTreat=[search.closest("label"),fel(form,"newname").closest("label"),fel(form,"newprice").closest("label")];
+  const secCharge=[fel(form,"charge").closest("label"),fel(form,"cpaid").closest("label"),fel(form,"cmethod").closest("label")];
+  /* No-treatment path: one prescription section attached to the consultation charge. */
+  const rxHost=document.createElement("div");
+  rxHost.innerHTML=`<datalist id="medlistModal">${S.medicineMaster.filter(m=>m.on).map(m=>`<option value="${esc(m.n)}">`).join("")}</datalist><div style="margin-top:10px"><b style="font-size:12.5px">Prescription (optional) — when no treatment is done</b><div id="consultRxList"></div></div>`;
+  fel(form,"cmethod").closest("label").after(rxHost); secCharge.push(rxHost);
+  const renderConsultRx=()=>{ rxHost.querySelector("#consultRxList").innerHTML=consultRx.map((r,j)=>rxRowHTML("c",0,j,r)).join("")+`<div style="margin-top:6px"><button type="button" class="btn sm" data-rxadd="c" data-i="0">+ Add medicine</button></div>`; wireRx(rxHost,()=>consultRx,renderConsultRx); };
+  renderConsultRx();
+  const setMode=()=>{ const yes=form.querySelector('[name="addTx"]:checked')?.value!=="no"; secTreat.forEach(el=>el.style.display=yes?"":"none"); if(search.parentElement.nextElementSibling) search.closest("label").nextElementSibling.style.display=yes?"":"none"; secCharge.forEach(el=>el.style.display=yes?"none":""); };
+  form.querySelectorAll('[name="addTx"]').forEach(r=>r.addEventListener("change",setMode));
+  const host=document.createElement("div"); host.innerHTML=`<div id="treatDrop" class="sres" style="position:static;box-shadow:none;display:none"></div><div id="pickList"></div>`;
+  search.closest("label").after(host);
+  const drop=host.querySelector("#treatDrop"), list=host.querySelector("#pickList");
+  const renderPicks=()=>{ list.innerHTML=picks.map((pk,i)=>`<div class="box" style="margin:8px 0;padding:10px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(pk.name)}</b><button type="button" class="btn sm danger" data-rm="${i}">Remove</button></div>
+   <div class="f2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><label class="hint">Treatment price (₹)<br><input type="number" min="0" value="${pk.price}" data-pk="${i}" data-f="price" style="width:100%"></label>
+   <label class="hint">Starting today?<br><select data-pk="${i}" data-f="start" style="width:100%"><option value="no" ${pk.start==="no"?"selected":""}>No — planned</option><option value="yes" ${pk.start==="yes"?"selected":""}>Yes — starts today</option></select></label></div>
+   <label class="hint" style="display:${pk.start==="yes"?"block":"none"}">What was done today (first session)<br><textarea rows="2" data-pk="${i}" data-f="work" style="width:100%">${esc(pk.work)}</textarea></label>
+   <div style="display:${pk.start==="yes"?"grid":"none"};grid-template-columns:1fr 1fr;gap:8px"><label class="hint">Amount paid for this session (₹)<br><input type="number" min="0" value="${pk.amt}" data-pk="${i}" data-f="amt" style="width:100%"></label><label class="hint">Payment method<br><select data-pk="${i}" data-f="method" style="width:100%">${["Cash","UPI","Card","Bank Transfer"].map(m=>`<option ${pk.method===m?"selected":""}>${m}</option>`).join("")}</select></label></div>
+   <div style="display:${pk.start==="yes"?"grid":"none"};grid-template-columns:1fr 1fr;gap:8px"><label class="hint">Is this the last session?<br><select data-pk="${i}" data-f="outcome" style="width:100%"><option value="followup" ${pk.outcome!=="last"?"selected":""}>No — follow-up required</option><option value="last" ${pk.outcome==="last"?"selected":""}>Yes — last session</option></select></label><label class="hint" style="display:${pk.outcome==="last"?"block":"none"}">Remaining amount after this payment should be<br><select data-pk="${i}" data-f="remain" style="width:100%">${[["keep","Keep as outstanding"],["writeoff","Add as write-off"],["discount","Add as discount"]].map(([v,l])=>`<option value="${v}" ${pk.remain===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
+   <div style="display:${(pk.start!=="yes"||pk.outcome!=="last")?"grid":"none"};grid-template-columns:1fr 1fr;gap:8px"><label class="hint">Schedule follow-up after (number)<br><input type="number" min="1" value="${pk.funum}" data-pk="${i}" data-f="funum" style="width:100%"></label><label class="hint">Follow-up unit<br><select data-pk="${i}" data-f="fuunit" style="width:100%">${["Days","Months","Years"].map(u=>`<option ${pk.fuunit===u?"selected":""}>${u}</option>`).join("")}</select></label></div>
+   <p class="hint" style="display:${(pk.start!=="yes"||pk.outcome!=="last")?"block":"none"}">Patient should return on: <b data-fudisp="${i}">${dIN(followDateFrom(pk.funum,pk.fuunit))}</b></p>
+   <div style="margin-top:8px"><b style="font-size:12.5px">Prescription for this treatment (optional)</b>${(pk.rx||[]).map((r,j)=>rxRowHTML("p",i,j,r)).join("")}<div style="margin-top:6px"><button type="button" class="btn sm" data-rxadd="p" data-i="${i}">+ Add medicine</button></div></div></div>`).join("");
+   list.querySelectorAll("[data-pk]").forEach(el=>{ el.addEventListener("input",()=>{ const pk=picks[+el.dataset.pk]; pk[el.dataset.f]=el.value; if(["funum","fuunit"].includes(el.dataset.f)){ const disp=list.querySelector(`[data-fudisp="${el.dataset.pk}"]`); if(disp) disp.textContent=dIN(followDateFrom(pk.funum,pk.fuunit)); } if(["start","outcome"].includes(el.dataset.f)) renderPicks()}); el.addEventListener("change",()=>{ if(["funum","fuunit"].includes(el.dataset.f)) renderPicks() }); });
+   list.querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{picks.splice(+b.dataset.rm,1); renderPicks()}));
+   wireRx(list,i=>picks[i].rx,renderPicks);
+   if(typeof renderCombined==="function") renderCombined(); };
+  const renderDrop=()=>{ const q=search.value.trim().toLowerCase();
+   const hits=S.treatmentMaster.filter(m=>m.on&&!picks.some(p=>p.name===m.n)&&(!q||m.n.toLowerCase().includes(q))).slice(0,7);
+   drop.style.display="block"; drop.innerHTML=hits.map(m=>`<a data-add="${esc(m.n)}"><b>${esc(m.n)}</b><small>${esc(m.cat)} · ${inr(m.price)}</small></a>`).join("")||`<a class="mut">No matching treatment. Add it as a new treatment below.</a>`;
+   drop.querySelectorAll("[data-add]").forEach(a=>a.addEventListener("click",()=>{const m=S.treatmentMaster.find(x=>x.n===a.dataset.add); picks.push({name:m.n,price:m.price,start:"no",work:"",amt:0,method:"UPI",funum:7,fuunit:"Days",outcome:"followup",remain:"keep",rx:[]}); search.value=""; drop.style.display="none"; renderPicks()})); };
+  /* Combined prescription: every medicine may optionally be marked against a treatment; unmarked = consultancy. */
+  const combHost=document.createElement("div");
+  combHost.innerHTML=`<div style="margin-top:12px"><b style="font-size:13px">Combined prescription (optional)</b><p class="hint" style="margin:2px 0">For medicines across the treatments above. Against each medicine you may mark which treatment it was given for — if not marked, it will be marked against the consultancy.</p><div id="combRxList"></div></div>`;
+  host.after(combHost); secTreat.push(combHost);
+  const renderCombined=()=>{ const cl=combHost.querySelector("#combRxList"); if(!cl) return;
+   cl.innerHTML=combinedRx.map((r,j)=>`<div><label class="hint">Given for treatment (optional)<br><select data-assign="${j}" style="min-width:220px"><option value="" ${r.assign===""||r.assign===undefined?"selected":""}>Consultancy (default — not marked)</option>${picks.map((pk,pi)=>`<option value="${pi}" ${String(r.assign)===String(pi)?"selected":""}>${esc(pk.name)}</option>`).join("")}</select></label>${rxRowHTML("x",0,j,r)}</div>`).join("")+`<div style="margin-top:6px"><button type="button" class="btn sm" data-rxadd="x" data-i="0">+ Add medicine to combined prescription</button></div>`;
+   cl.querySelectorAll("[data-assign]").forEach(sel=>sel.addEventListener("change",()=>{ combinedRx[+sel.dataset.assign].assign=sel.value; }));
+   wireRx(combHost,()=>combinedRx,renderCombined); };
+  search.addEventListener("input",renderDrop); search.addEventListener("focus",renderDrop);
+  renderPicks(); renderCombined(); setMode();
+ });
+}
+function treatmentModal(pid){
+ openModal("Add Treatment",[
+  ["pid","Patient","select",S.patients.map(p=>[p.id,p.name+" · "+p.id]),true],
+  ["cid","Linked consultation","select",S.consultations.map(c=>[c.id,pat(c.pid).name+" · "+dIN(c.d)+" · "+c.complaint.slice(0,40)])],
+  ["name","Treatment (searchable master)","select",S.treatmentMaster.filter(m=>m.on).map(m=>[m.n,m.n+" — "+inr(m.price)])],
+  ["price","Agreed treatment amount (₹)","number",'min="0" required',true],["startToday","Started today?","select",[["no","No — planned"],["yes","Yes — starts today"]]],
+  ["todayWork","Today's treatment details (if started today)","area",""],["doctor","Treating doctor","select",S.doctors.map(d=>[d.id,d.name])]],
+ d=>{ const price=+d.price; if(!(price>=0)) return "Enter a valid agreed amount.";
+  const id=uid("T"); S.treatments.push({id,pid:d.pid,cid:d.cid,name:d.name,doctor:d.doctor,branch:pat(d.pid).branch,status:d.startToday==="yes"?"Ongoing":"Planned",start:d.startToday==="yes"?today():"",price,priceHist:[{d:today(),old:0,neu:price,reason:"Initial agreed amount",by:actorName()}],sessions:d.startToday==="yes"&&d.todayWork.trim()?[{d:today(),work:d.todayWork.trim(),doctor:d.doctor}]:[]});
+  audit("Treatment added",id+" "+d.name+" for "+pat(d.pid).name); toast("Treatment added"); state.ptab="treatments"; state.focusTx=[id]; setTimeout(()=>go("profile",d.pid),50); return null;
+ },true,form=>{const nameSel=fel(form,"name"),priceInp=fel(form,"price"); if(pid){fel(form,"pid").value=pid; const c=S.consultations.filter(x=>x.pid===pid).pop(); if(c) fel(form,"cid").value=c.id} nameSel.addEventListener("change",()=>{const m=S.treatmentMaster.find(x=>x.n===nameSel.value); if(m) priceInp.value=m.price}); nameSel.dispatchEvent(new Event("change"))});
+}
+function followDateFrom(num,unit){const base=new Date(); const n=+num; if(unit==="Days") base.setDate(base.getDate()+n); if(unit==="Months") base.setMonth(base.getMonth()+n); if(unit==="Years") base.setFullYear(base.getFullYear()+n); return base.toISOString().slice(0,10)}
+function sessionModal(tid){const t=trt(tid); if(!t) return;
+ openModal("Add Treatment Session — "+t.name,[
+  ["date","Session date","date",`value="${today()}"`,true],["work","What was done in this session","area","required",true],
+  ["doctor","Doctor","select",S.doctors.map(d=>[d.id,d.name])],
+  ["dueInfo","Outstanding balance for this treatment","area","readonly rows=\"2\""],
+  ["use","Inventory used in this session (optional)","select",[["","None"]].concat(S.products.map(p=>[p.id,p.name+" · mode "+p.mode]))],
+  ["qty","Quantity used (units, if inventory selected)","number",'min="0" value="0"'],
+  ["amt","Amount received for this session (₹)","number",'min="0" value="0"'],
+  ["method","Payment method","select",["Cash","UPI","Card","Bank Transfer"]],["ref","Transaction / reference no.","text",""],
+  ["outcome","Is this the last session?","select",[["followup","No — follow-up required"],["last","Yes — this is the last session"]]],
+  ["remain","Remaining amount after this payment should be","select",[["keep","Keep as outstanding"],["writeoff","Add as write-off"],["discount","Add as discount"]]],
+  ["funum","Follow-up after (number)","number",'min="1" value="7"'],["fuunit","Follow-up unit","select",["Days","Months","Years"]],
+  ["fudate","Patient should return on","text","readonly"]],
+ d=>{ if(!d.work.trim()) return "Note down what was done in this session.";
+  if(d.outcome==="followup" && !(+d.funum>0)) return "Follow-up interval must be greater than zero.";
+  t.sessions.push({d:d.date,work:d.work.trim(),doctor:d.doctor,outcome:d.outcome,amt:+d.amt||0,method:+d.amt>0?d.method:""}); touch(t); markFocus(t.id); if(t.status==="Planned"){t.status="Ongoing";t.start=t.start||d.date}
+  const eff=(S.products.find(p=>p.id===d.use)||{}).mode||S.settings.consumption;
+  if(d.use && +d.qty>0){ const p=S.products.find(p=>p.id===d.use); const auto=(eff==="Automatic"||(eff==="Hybrid"&&p.mode!=="Manual")); S.movements.push({d:d.date,type:auto?"Auto consumption":"Manual consumption",detail:`${d.qty} × ${p.name} (${p.uom}) linked to ${t.id} session — container state unchanged`,by:auto?"System (Automatic)":actorName()}); }
+  if(+d.amt>0){ const rid=uid("RCPT"); S.ledger.push({id:rid,pid:t.pid,d:d.date,type:"payment",method:d.method,ref:d.ref||"",by:actorName(),note:(d.outcome==="last"?"Final session payment · ":"Session payment · ")+t.name,alloc:[{tid:t.id,amt:+d.amt}]}); audit("Session payment recorded",rid+" "+inr(+d.amt)+" for "+t.id) }
+  if(d.outcome==="last"){ const rem=tDue(t); if(rem>0 && d.remain!=="keep"){ const kind=d.remain==="writeoff"?"writeoff":"discount"; S.ledger.push({id:uid(kind==="writeoff"?"WO":"DSC"),pid:t.pid,d:d.date,type:kind,method:"",ref:"",by:actorName(),note:"Remaining balance on final session — "+kind,alloc:[{tid:t.id,amt:rem}]}); } t.status="Completed"; audit("Treatment completed (last session)",t.id+" · outstanding "+inr(tDue(t))); toast(tDue(t)>0?`Last session saved. Treatment completed with ${inr(tDue(t))} outstanding`:"Last session saved. Treatment completed, fully settled") }
+  else { const fdt=followDateFrom(d.funum,d.fuunit); S.followups.push({id:uid("F"),pid:t.pid,tid:t.id,kind:"Treatment",d:fdt,status:"Due",notes:"Follow-up for "+t.name,by:actorName()}); audit("Treatment follow-up created",t.id+" on "+fdt); toast("Session saved. Follow-up created for "+dIN(fdt)) }
+  state.ptab="treatments"; setTimeout(()=>go("profile",t.pid),50); return null;
+ },false,form=>{fel(form,"doctor").value=t.doctor;
+  fel(form,"dueInfo").value=`Agreed ${inr(t.price)} · Discounts ${inr(tDisc(t))} · Net collected ${inr(tNetPaid(t))} · Outstanding ${inr(tDue(t))}`;
+  /* Last session: hide follow-up, show Remaining. Not last: hide Remaining, show follow-up + calculated return date. */
+  const grp=(n,show)=>{ const el=fel(form,n); if(el) el.closest("label").style.display=show?"":"none"; };
+  const updDate=()=>{ fel(form,"fudate").value=dIN(followDateFrom(fel(form,"funum").value||7,fel(form,"fuunit").value)); };
+  const toggle=()=>{ const last=fel(form,"outcome").value==="last"; ["funum","fuunit","fudate"].forEach(n=>grp(n,!last)); grp("remain",last); if(last) fel(form,"amt").value=tDue(t); else updDate(); };
+  fel(form,"outcome").addEventListener("change",toggle);
+  ["funum","fuunit"].forEach(n=>fel(form,n).addEventListener("input",updDate));
+  toggle();
+ });
+}
+/* Edit one session's outcome: shows the session number; final-session asks amount paid + what to do with the rest. */
+function sessionOutcomeModal(tid,sidx){const t=trt(tid); if(!t||!t.sessions.length) return;
+ if(sidx===undefined||sidx===null) sidx=t.sessions.length-1;
+ const s=t.sessions[sidx]; if(!s) return;
+ openModal(`Edit Session ${sidx+1} Outcome — ${t.name} (${dIN(s.d)})`,[
+  ["info","Session being edited","area","readonly rows=\"2\""],
+  ["outcome","Outcome","select",[["followup","Follow-up required"],["last","This is the final session — complete treatment"]]],
+  ["amt","Amount being paid for this session (₹)","number",'min="0" value="0"'],
+  ["method","Payment method","select",["Cash","UPI","Card","Bank Transfer"]],
+  ["remain","Remaining amount after this payment should be","select",[["keep","Keep as outstanding"],["writeoff","Add as write-off"],["discount","Add as discount"]]],
+  ["funum","Follow-up after (number) — if follow-up required","number",'min="1" value="7"'],["fuunit","Follow-up unit","select",["Days","Months","Years"]],
+  ["fudate","Patient should return on","text","readonly"]],
+ d=>{ if(d.outcome==="followup" && !(+d.funum>0)) return "Follow-up interval must be greater than zero.";
+  s.outcome=d.outcome;
+  if(+d.amt>0){ const rid=uid("RCPT"); S.ledger.push({id:rid,pid:t.pid,d:today(),type:"payment",method:d.method,ref:"",by:actorName(),note:(d.outcome==="last"?"Final session payment (edited) · ":"Session payment (edited) · ")+t.name,alloc:[{tid:t.id,amt:+d.amt}]}); s.amt=(s.amt||0)+ +d.amt; s.method=d.method; }
+  if(d.outcome==="last"){
+   const rem=tDue(t);
+   if(rem>0 && d.remain!=="keep"){ const kind=d.remain==="writeoff"?"writeoff":"discount"; const aid=uid(kind==="writeoff"?"WO":"DSC"); S.ledger.push({id:aid,pid:t.pid,d:today(),type:kind,method:"",ref:"",by:actorName(),note:"Remaining balance on final session "+(sidx+1)+" — "+kind,alloc:[{tid:t.id,amt:rem}]}); audit("Final remaining "+kind,aid+" "+inr(rem)+" on "+t.id) }
+   t.status="Completed"; audit("Treatment completed (session "+(sidx+1)+" edited)",t.id+" · outstanding "+inr(tDue(t))); toast(tDue(t)>0?`Session ${sidx+1} marked final. Completed with ${inr(tDue(t))} outstanding`:`Session ${sidx+1} marked final. Treatment completed and settled`) }
+  else { t.status="Ongoing"; const fdt=followDateFrom(d.funum,d.fuunit); S.followups.push({id:uid("F"),pid:t.pid,tid:t.id,kind:"Treatment",d:fdt,status:"Due",notes:"Follow-up for "+t.name+" (session "+(sidx+1)+")",by:actorName()}); audit("Treatment follow-up created (session "+(sidx+1)+" edited)",t.id+" on "+fdt); toast("Session "+(sidx+1)+" updated. Follow-up created for "+dIN(fdt)) }
+  markFocus(t.id); state.ptab="treatments"; setTimeout(()=>go("profile",t.pid),50); return null;
+ },false,form=>{ fel(form,"info").value=`Session ${sidx+1} of ${t.sessions.length} · ${dIN(s.d)} · ${docName(s.doctor)}\n${s.work}\nTreatment outstanding before this edit: ${inr(tDue(t))}`;
+  const grp=(n,show)=>{ const el=fel(form,n); if(el) el.closest("label").style.display=show?"":"none"; };
+  const updDate=()=>{ fel(form,"fudate").value=dIN(followDateFrom(fel(form,"funum").value||7,fel(form,"fuunit").value)); };
+  const toggle=()=>{ const last=fel(form,"outcome").value==="last"; ["funum","fuunit","fudate"].forEach(n=>grp(n,!last)); grp("remain",last); if(!last) updDate(); };
+  fel(form,"outcome").addEventListener("change",toggle);
+  ["funum","fuunit"].forEach(n=>fel(form,n).addEventListener("input",updDate));
+  if(s.outcome) fel(form,"outcome").value=s.outcome;
+  toggle(); });
+}
+/* Add a prescription attached to one specific session (multiple allowed per session). */
+function addSessionRx(tid,sidx){const t=trt(tid); if(!t) return; const s=t.sessions[sidx];
+ const id=uid("RX"); S.prescriptions.push({id,pid:t.pid,tid:t.id,sidx,d:today(),doctor:s?s.doctor:t.doctor,rows:[{med:"",t:"Tablet",m:1,a:0,n:1,days:5,sz:"Medium",instr:"",food:"after"}]});
+ audit("Session prescription started",id+" · "+t.id+" session "+(sidx+1)); save(); openRx(id); }
+function continueModal(pid){const live=S.treatments.filter(t=>t.pid===pid&&["Ongoing","On Hold","Planned"].includes(t.status));
+ if(!live.length) return toast("No live treatment — start a new consultation instead.");
+ openModal("Continue Which Live Treatment?",[
+  ["tid","Existing live treatments for "+pat(pid).name,"select",live.map(t=>[t.id,t.name+" · "+t.status+" · due "+inr(tDue(t))])]],
+ d=>{ const tid=d.tid; setTimeout(()=>sessionModal(tid),60); return null; })}
+function priceModal(tid){const t=trt(tid);
+ openModal("Change Agreed Price — "+t.name,[["neu","New agreed amount (₹)","number",'min="0" required',true],["reason","Reason","text","required",true]],
+ d=>{const neu=+d.neu; if(!(neu>=0)||!d.reason.trim()) return "Enter the new amount and a reason."; if(neu===t.price) return "New amount is the same as the current amount.";
+  t.priceHist.push({d:today(),old:t.price,neu,reason:d.reason.trim(),by:actorName()}); t.price=neu; touch(t); markFocus(t.id); audit("Treatment price changed",`${t.id} ${inr(t.priceHist[t.priceHist.length-1].old)} → ${inr(neu)} — ${d.reason}`); toast("Price updated — history preserved"); return null})}
+function completeModal(tid){const t=trt(tid);
+ openModal("Complete Treatment — "+t.name,[
+  ["summary","Summary","area",`readonly`,false],["notes","Completion notes","area","required",true],
+  ["confirm","Complete even if outstanding remains","check","checked"]],
+ d=>{ if(!d.notes.trim()) return "Add completion notes."; if(!d.confirm) return "Confirm completion, or cancel.";
+  t.status="Completed"; t.sessions.push({d:today(),work:"Treatment completed. "+d.notes.trim(),doctor:t.doctor}); markFocus(t.id);
+  audit("Treatment completed",t.id+" · outstanding "+inr(tDue(t))); toast(tDue(t)>0?`Completed with ${inr(tDue(t))} outstanding — receivable stays visible`:"Treatment completed, fully settled"); return null;
+ },false,form=>{form.summary.value=`Agreed ${inr(t.price)} · Discounts ${inr(tDisc(t))} · Net collected ${inr(tNetPaid(t))} · Outstanding ${inr(tDue(t))}. Completion does not require zero balance.`})}
+function discountModal(tid){const t=trt(tid); if(!t) return;
+ openModal("Discount / Waiver / Write-off — "+t.name,[
+  ["info","You are making this change against","area","readonly rows=\"4\""],
+  ["kind","Kind","select",[["discount","Discount / waiver"],["writeoff","Write-off (Admin, formal)"]]],
+  ["amt","Amount (₹)","number",'min="1" required',true],["reason","Reason","text","required",true]],
+ d=>{const amt=+d.amt; if(!(amt>0)||!d.reason.trim()) return "Enter amount and reason."; if(amt>tDue(t)) return "Amount exceeds the remaining outstanding "+inr(tDue(t))+" for "+t.name+".";
+  const id=uid(d.kind==="discount"?"DSC":"WO"); S.ledger.push({id,pid:t.pid,d:today(),type:d.kind,method:"",ref:"",by:actorName(),note:d.reason.trim(),alloc:[{tid:t.id,amt}]}); markFocus(t.id);
+  audit(d.kind==="discount"?"Discount approved":"Balance written off",id+" "+inr(amt)+" on "+t.id); toast("Recorded as a separate ledger entry — history preserved"); return null;
+ },false,form=>{ fel(form,"info").value=`Patient: ${pat(t.pid).name} (${t.pid})\nTreatment / Consultancy: ${t.name} (${t.id}) · ${t.status}${t.cid?" · Consultation "+t.cid:""}\nAgreed amount: ${inr(t.price)} · Net paid: ${inr(tNetPaid(t))} · Discounts so far: ${inr(tDisc(t))}\nRemaining outstanding amount: ${inr(tDue(t))}`; });}
+function paymentModal(pid){
+ const patientsWithTx=S.patients.filter(p=>S.treatments.some(t=>t.pid===p.id));
+ if(!patientsWithTx.length) return toast("Add a treatment first — payments allocate to treatments.");
+ openModal("Record Payment (split across treatments supported)",[
+  ["pid","Patient","select",patientsWithTx.map(p=>[p.id,p.name+" · due "+money(pDue(p.id))]),true],
+  ["method","Payment method","select",["Cash","UPI","Card","Bank Transfer"]],["ref","Transaction / reference no.","text",""],
+  ["total","Total received (₹)","number",'min="1" required',true],["note","Note","text",""],
+  ["alloc","Allocation — enter amount per treatment below","area",'readonly rows="2"']],
+ d=>{ const total=+d.total; if(!(total>0)) return "Enter the amount received.";
+  const allocs=S.treatments.filter(t=>t.pid===d.pid).map(t=>({tid:t.id,amt:+((document.querySelector(`[name="al_${t.id}"]`)||{}).value||0)})).filter(a=>a.amt>0);
+  const sum=allocs.reduce((a,x)=>a+x.amt,0); if(sum!==total) return `Allocations (${inr(sum)}) must equal total received (${inr(total)}). Adjust the per-treatment amounts.`;
+  const id=uid("RCPT"); S.ledger.push({id,pid:d.pid,d:today(),type:"payment",method:d.method,ref:d.ref||"",by:actorName(),note:d.note||"",alloc:allocs}); state.focusTx=allocs.map(a=>a.tid); allocs.forEach(a=>touch(trt(a.tid)));
+  audit("Payment recorded",id+" "+inr(total)+" · "+d.method); toast("Payment recorded · Receipt "+id); state.ptab="payments"; setTimeout(()=>go("profile",d.pid),50); return null;
+ },true,form=>{
+  const draw=()=>{const p=form.pid.value; const ts=S.treatments.filter(t=>t.pid===p);
+   form.alloc.value=ts.map(t=>`${t.name}: due ${inr(tDue(t))}`).join("\n")||"No treatments";
+   let host=document.getElementById("allocHost"); if(host) host.remove();
+   host=document.createElement("div"); host.id="allocHost"; host.className="f";
+   let remaining=+form.total.value||0; ts.forEach(t=>{const l=document.createElement("label");l.innerHTML=`<b>Allocate to ${esc(t.name)} (${t.id}) — due ${inr(tDue(t))}</b>`;const i=document.createElement("input");i.type="number";i.name="al_"+t.id;i.min="0";const give=Math.max(0,Math.min(tDue(t),remaining));remaining-=give;i.value=give;l.appendChild(i);host.appendChild(l)});
+   form.querySelector(".f").appendChild(host)};
+  form.pid.addEventListener("change",draw); form.total.addEventListener("input",draw);
+  if(pid) form.pid.value=pid; draw();
+ })}
+/* Need allocation inputs inside form before submit reads them: they are appended to .f, FormData picks them up. */
+function refundModal(){
+ const pays=S.ledger.filter(l=>l.type==="payment");
+ openModal("Record Refund (separate entry, linked to original payment)",[
+  ["orig","Original payment","select",pays.map(l=>[l.id,l.id+" · "+pat(l.pid).name+" · "+inr(l.alloc.reduce((a,x)=>a+ +x.amt,0))+" · "+dIN(l.d)]),true],
+  ["amt","Refund amount (₹)","number",'min="1" required',true],["method","Refund method","select",["Cash","UPI","Card","Bank Transfer"]],
+  ["reason","Reason","text","required",true]],
+ d=>{const orig=S.ledger.find(l=>l.id===d.orig); const amt=+d.amt; if(!(amt>0)||!d.reason.trim()) return "Enter amount and reason.";
+  const already=S.ledger.filter(l=>l.type==="refund"&&l.linkedTo===orig.id).reduce((a,l)=>a+l.alloc.reduce((x,y)=>x+ +y.amt,0),0);
+  const origTotal=orig.alloc.reduce((a,x)=>a+ +x.amt,0); if(amt+already>origTotal) return `Refund exceeds refundable balance ${inr(origTotal-already)} on ${orig.id}.`;
+  const first=orig.alloc[0]; const id=uid("RFD"); S.ledger.push({id,pid:orig.pid,d:today(),type:"refund",method:d.method,ref:"",by:actorName(),note:d.reason.trim(),linkedTo:orig.id,alloc:[{tid:first.tid,amt}]});
+  audit("Refund recorded",id+" "+inr(amt)+" linked to "+orig.id); toast("Refund recorded — original payment untouched"); return null})}
+function followupModal(pid,tid){
+ openModal("Schedule Follow-up",[
+  ["pid","Patient","select",S.patients.map(p=>[p.id,p.name+" · "+p.id]),true],
+  ["kind","Follow-up type","select",[["Patient","Patient-level"],["Treatment","Treatment-level"]]],
+  ["tid","Related treatment (treatment-level only)","select",[["","—"]].concat(S.treatments.map(t=>[t.id,pat(t.pid).name+" · "+t.name]))],
+  ["num","Interval number (must be > 0)","number",'min="1" value="7" required',true],
+  ["unit","Interval unit","select",["Days","Months","Years"]],["notes","Notes","text",""]],
+ d=>{const n=+d.num; if(!(n>0)) return "Interval must be greater than zero."; if(d.kind==="Treatment"&&!d.tid) return "Select the related treatment.";
+  const base=new Date(); if(d.unit==="Days") base.setDate(base.getDate()+n); if(d.unit==="Months") base.setMonth(base.getMonth()+n); if(d.unit==="Years") base.setFullYear(base.getFullYear()+n);
+  const dt=base.toISOString().slice(0,10); const id=uid("F"); S.followups.push({id,pid:d.pid,tid:d.kind==="Treatment"?d.tid:"",kind:d.kind,d:dt,status:"Due",notes:d.notes||"Follow-up",by:actorName()});
+  audit("Follow-up scheduled",id+" for "+pat(d.pid).name+" on "+dt); toast("Follow-up date calculated: "+dIN(dt)); return null;
+ },false,form=>{if(pid)form.pid.value=pid; if(tid){form.tid.value=tid;form.kind.value="Treatment"}})}
+function fuAct(id,st){const f=S.followups.find(x=>x.id===id); if(f){f.status=st; touch(f); audit("Follow-up "+st.toLowerCase(),id+" · "+pat(f.pid).name); save(); render(); toast("Follow-up "+st)}}
+function newRxModal(){
+ openModal("New Prescription",[
+  ["pid","Patient","select",S.patients.map(p=>[p.id,p.name+" · "+p.id]),true],
+  ["tid","Related treatment (optional)","select",[["","—"]].concat(S.treatments.filter(t=>t.status!=="Cancelled").map(t=>[t.id,pat(t.pid).name+" · "+t.name]))],
+  ["doctor","Doctor","select",S.doctors.map(d=>[d.id,d.name])]],
+ d=>{const id=uid("RX"); S.prescriptions.push({id,pid:d.pid,tid:d.tid,d:today(),doctor:d.doctor,rows:[{med:"",t:"Tablet",m:1,a:0,n:1,days:5,sz:"Medium",instr:"",food:"after"}]}); save(); openRx(id); return null})}
+let rxState=null;
+function openRx(id){const r=S.prescriptions.find(x=>x.id===id); if(!r) return; rxState={id,lang:"en",rows:r.rows.map(x=>({...x}))}; renderRxPage()}
+const RXL={en:{h:"Prescription",p:"Patient",doc:"Doctor",m:"Morning",a:"Afternoon",n:"Night",d:"days",q:"Quantity",s:"Size",instr:"Instructions",bf:"Before eating",af:"After eating",note:"Sample translation — clinic must approve final translated templates before clinical use."},
+hi:{h:"पर्चा (Prescription)",p:"मरीज़",doc:"डॉक्टर",m:"सुबह",a:"दोपहर",n:"रात",d:"दिन",q:"मात्रा",s:"आकार",instr:"निर्देश",bf:"खाने से पहले",af:"खाने के बाद",note:"नमूना अनुवाद — अंतिम अनुवाद क्लिनिक द्वारा स्वीकृत होना चाहिए।"},
+gu:{h:"પ્રિસ્ક્રિપ્શન",p:"દર્દી",doc:"ડૉક્ટર",m:"સવાર",a:"બપોર",n:"રાત",d:"દિવસ",q:"જથ્થો",s:"કદ",instr:"સૂચનાઓ",bf:"જમ્યા પહેલાં",af:"જમ્યા પછી",note:"નમૂના અનુવાદ — અંતિમ અનુવાદ ક્લિનિક દ્વારા મંજૂર થવો જોઈએ."}};
+const RXSZ={en:{Small:"Small",Medium:"Medium",Large:"Large"},hi:{Small:"छोटा",Medium:"मध्यम",Large:"बड़ा"},gu:{Small:"નાનું",Medium:"મધ્યમ",Large:"મોટું"}};
+function renderRxPage(){
+ const r=S.prescriptions.find(x=>x.id===rxState.id); const L=RXL[rxState.lang]; const qty=row=>row.t==="Tablet"?(row.m+row.a+row.n)*row.days:0;
+ $("#view").innerHTML=`<div class="hrow"><div><h1>Prescription ${r.id}</h1><p class="sub">${esc(pat(r.pid).name)} · ${dIN(r.d)} · ${esc(docName(r.doctor))}</p></div><div class="noprint"><button class="btn" onclick="state.ptab='prescriptions';go('profile','${r.pid}')">← Patient</button>
+ <select onchange="rxState.lang=this.value;renderRxPage()">${[["en","English"],["hi","हिन्दी"],["gu","ગુજરાતી"]].map(([k,v])=>`<option value="${k}" ${rxState.lang===k?"selected":""}>${v}</option>`).join("")}</select>
+ <button class="btn" onclick="window.print()">Print</button> <button class="btn p" onclick="saveRx()">Save prescription</button></div></div>
+ <div class="box noprint"><h3>Composer</h3>${rxState.rows.map((row,i)=>`<div class="filters" style="align-items:flex-end"><label>Medicine<br><input list="medlist" value="${esc(row.med)}" onchange="rxSet(${i},'med',this.value)" placeholder="Search medicine…"><datalist id="medlist">${S.medicineMaster.filter(m=>m.on).map(m=>`<option value="${esc(m.n)}">`).join("")}</datalist></label>
+ <label>Type<br><select onchange="rxSet(${i},'t',this.value)">${["Tablet","Tube","Syrup"].map(t=>`<option ${row.t===t?"selected":""}>${t}</option>`).join("")}</select></label>
+ ${row.t==="Tablet"?`<label class="chk"><input type="checkbox" ${row.m?"checked":""} onchange="rxSet(${i},'m',this.checked?1:0)"> ${L.m}</label><label class="chk"><input type="checkbox" ${row.a?"checked":""} onchange="rxSet(${i},'a',this.checked?1:0)"> ${L.a}</label><label class="chk"><input type="checkbox" ${row.n?"checked":""} onchange="rxSet(${i},'n',this.checked?1:0)"> ${L.n}</label><label>Duration (days)<br><input type="number" min="1" value="${row.days}" style="width:90px" onchange="rxSet(${i},'days',+this.value)"></label><span class="tag info">${L.q}: ${qty(row)}</span>`
+ :`<label>${L.s}<br><select onchange="rxSet(${i},'sz',this.value)">${["Small","Medium","Large"].map(s=>`<option ${row.sz===s?"selected":""}>${s}</option>`).join("")}</select></label>`}
+ <span><span class="mut" style="font-size:12px">${L.bf} / ${L.af}</span><br><label class="chk"><input type="radio" name="food_${i}" value="before" ${row.food==="before"?"checked":""} onchange="rxSet(${i},'food','before')"> ${L.bf}</label> <label class="chk"><input type="radio" name="food_${i}" value="after" ${row.food!=="before"?"checked":""} onchange="rxSet(${i},'food','after')"> ${L.af}</label></span>
+ <label>Instructions<br><input value="${esc(row.instr)}" onchange="rxSet(${i},'instr',this.value)" placeholder="Optional extra note"></label>
+ <button class="btn sm danger" onclick="rxState.rows.splice(${i},1);renderRxPage()">Remove</button></div>`).join("")}
+ <button class="btn sm" onclick="rxState.rows.push({med:'',t:'Tablet',m:1,a:0,n:1,days:5,sz:'Medium',instr:'',food:'after'});renderRxPage()">+ Add medicine line</button>
+ <p class="hint">Tablet quantity auto-calculates as time slots × days. New medicines typed here can be added to the master from Masters (authorised roles).</p></div>
+ <div class="rxprev"><div style="display:flex;justify-content:space-between"><div><b style="font-size:18px">Smile Dental Care</b><br><small>Navrangpura, Ahmedabad · +91 98765 00000</small></div><div style="text-align:right"><b>${L.h}</b><br><small>${dIN(r.d)}</small></div></div><hr>
+ <p>${L.p}: <b>${esc(pat(r.pid).name)}</b> (${r.pid}) · ${L.doc}: ${esc(docName(r.doctor))}</p>
+ ${rxState.rows.filter(x=>x.med).map(row=>`<p><b>${esc(row.med)}</b> — ${row.t==="Tablet"?`${[row.m?L.m:"",row.a?L.a:"",row.n?L.n:""].filter(Boolean).join(" + ")||"—"} × ${row.days} ${L.d} · ${L.q}: ${qty(row)}`:`${row.t} · ${L.s}: ${RXSZ[rxState.lang][row.sz]}`} · <b>${row.food==="before"?L.bf:L.af}</b>${row.instr?`<br><small>${L.instr}: ${esc(row.instr)}</small>`:""}</p>`).join("")||'<p class="mut">Add a medicine to preview.</p>'}
+ <hr><small>${L.note}</small></div>`;
+ window.scrollTo(0,0);
+}
+function rxSet(i,k,v){rxState.rows[i][k]=v;renderRxPage()}
+function saveRx(){const r=S.prescriptions.find(x=>x.id===rxState.id); r.rows=rxState.rows.filter(x=>x.med); if(r.tid) markFocus(r.tid); audit("Prescription saved",r.id+" for "+pat(r.pid).name); save(); toast("Prescription saved"); state.ptab=(r.sidx!==undefined&&r.sidx!==null)?"treatments":"prescriptions"; go("profile",r.pid)}
+/* Re-rendering the patient list must not steal focus: restore the search box and caret after each keystroke. */
+function patientSearchInput(el){ const pos=el.selectionStart; state.search=el.value; render(); const n=document.getElementById("patSearch"); if(n){ n.focus(); try{n.setSelectionRange(pos,pos)}catch(e){} } }
+/* Inventory actions */
+function startNext(pid){const p=S.products.find(x=>x.id===pid); if(!S.settings.multiContainer && p.containers.some(c=>c.st==="In Use")) return toast("A container is already In Use — finish it first (or enable multi-container in Settings).");
+ const nxt=p.containers.find(c=>c.st==="Unopened"); if(!nxt) return toast("No unopened container left — reorder needed.");
+ nxt.st="In Use"; nxt.by=actorName(); nxt.at=today(); touch(p); touch(nxt); S.movements.push({d:today(),type:"Container opened",detail:`${p.name} — ${nxt.cid} started. Opening does NOT deduct ${p.perPack} ${p.uom}.`,by:actorName()});
+ audit("Container opened",p.name+" "+nxt.cid); save(); render(); toast("Now In Use: "+nxt.cid+" (stock quantity unchanged)")}
+function finishCurrent(pid){const p=S.products.find(x=>x.id===pid); const cur=p.containers.find(c=>c.st==="In Use"); if(!cur) return toast("No container is currently In Use.");
+ cur.st="Finished"; cur.fin=today(); touch(p); touch(cur); S.movements.push({d:today(),type:"Container finished",detail:`${p.name} — ${cur.cid} marked finished`,by:actorName()}); audit("Container finished",p.name+" "+cur.cid); save(); render(); toast("Marked Finished: "+cur.cid)}
+function consumeModal(pid){const p=S.products.find(x=>x.id===pid);
+ openModal("Log Manual Use — "+p.name,[["qty","Quantity used ("+p.uom+")","number",'min="1" required',true],["note","Note / reason","text",""],["tid","Related treatment (optional)","select",[["","—"]].concat(S.treatments.filter(t=>t.status==="Ongoing").map(t=>[t.id,pat(t.pid).name+" · "+t.name]))]],
+ d=>{if(!(+d.qty>0)) return "Enter a quantity above zero."; S.movements.push({d:today(),type:"Manual consumption",detail:`${d.qty} ${p.uom} × ${p.name}${d.tid?" linked to "+d.tid:""} — ${d.note||"manual log"}`,by:actorName()}); audit("Manual consumption logged",p.name+" × "+d.qty); toast("Manual use logged (container state unchanged)"); return null})}
+function productModal(){openModal("Add Inventory Product",[
+ ["name","Product name","text","required",true],["count","Opening containers","number",'min="1" value="1" required',true],["pack","Packing type","select",["Box","Packet"]],
+ ["perPack","Quantity per pack","number",'min="1" required',true],["uom","UOM","select",["Piece","Syringe","Packet","ml","g"]],
+ ["cost","Purchase price per container (₹)","number",'min="0" required',true],["batch","Batch number","text","required",true],["exp","Expiry date","date",""],
+ ["threshold","Notify when count equals (reorder threshold)","number",'min="0" value="2"',true],["supplier","Supplier","select",S.suppliers.map(s=>s.n)],["mode","Consumption mode","select",["Manual","Automatic","Hybrid"]]],
+ d=>{if(!d.name.trim()||!(+d.count>0)) return "Enter product name and container count."; const id=uid("I");
+  S.products.push({id,name:d.name.trim(),pack:d.pack,perPack:+d.perPack,uom:d.uom,threshold:+d.threshold,mode:d.mode,supplier:d.supplier,containers:Array.from({length:+d.count},(_,i)=>({cid:`${id}·B1·C${i+1}`,batch:d.batch||"—",exp:d.exp||"2028-12-31",cost:+d.cost,st:"Unopened"}))});
+  S.movements.push({d:today(),type:"Purchase",detail:`New product ${d.name} — batch ${d.batch}, ${d.count} container(s)`,by:actorName()}); audit("Product added",d.name); toast("Product & opening batch created"); return null})}
+function purchaseModal(){openModal("Record Purchase — creates a new batch",[
+ ["pid","Product","select",[["NEW","➕ Add new product…"]].concat(S.products.map(p=>[p.id,p.name])),true],
+ ["newname","New product name (if adding new)","text",""],["batch","Batch number","text","required",true],
+ ["count","Containers purchased","number",'min="1" value="2" required',true],["cost","Cost per container (₹)","number",'min="0" required',true],
+ ["exp","Batch expiry date","date","required",true],["supplier","Supplier","select",S.suppliers.map(s=>s.n)],["inv","Invoice / reference","text",""]],
+ d=>{if(!d.batch.trim()||!(+d.count>0)) return "Enter batch number and container count."; let p;
+  if(d.pid==="NEW"){ if(!d.newname.trim()) return "Enter the new product name."; p={id:uid("I"),name:d.newname.trim(),pack:"Box",perPack:50,uom:"Piece",threshold:2,mode:S.settings.consumption,supplier:d.supplier,containers:[]}; S.products.push(p) }
+  else p=S.products.find(x=>x.id===d.pid);
+  const bn=p.containers.filter(c=>c.batch===d.batch).length;
+  for(let i=0;i<+d.count;i++) p.containers.push({cid:`${p.id}·${d.batch}·C${bn+i+1}`,batch:d.batch,exp:d.exp,cost:+d.cost,st:"Unopened"});
+  S.movements.push({d:today(),type:"Purchase",detail:`${p.name} — new batch ${d.batch}, ${d.count} container(s)${d.inv?" · Invoice "+d.inv:""}`,by:actorName()}); audit("Purchase recorded",p.name+" batch "+d.batch); toast("New batch created — expiry tracked separately"); return null})}
+function supplierModal(){openModal("Add Supplier",[["n","Supplier name","text","required",true],["contact","Contact","text",""],["items","Supplies","text",""]],
+ d=>{if(!d.n.trim()) return "Enter supplier name."; S.suppliers.push({n:d.n.trim(),contact:d.contact||"",items:d.items||""}); toast("Supplier added"); return null})}
+function masterModal(){openModal("Add Treatment to Master",[["n","Treatment name","text","required",true],["cat","Category","text",""],["price","Default price (₹)","number",'min="0" required',true],["scope","Scope","select",["Franchise template","Clinic local"]]],
+ d=>{if(!d.n.trim()) return "Enter a treatment name."; S.treatmentMaster.push({n:d.n.trim(),cat:d.cat||"General",price:+d.price||0,on:1,scope:d.scope}); audit("Treatment master added",d.n); toast("Treatment added to master"); return null})}
+function medicineModal(){openModal("Add Medicine to Master",[["n","Medicine name","text","required",true],["t","Type","select",["Tablet","Tube","Syrup"]]],
+ d=>{if(!d.n.trim()) return "Enter a medicine name."; S.medicineMaster.push({n:d.n.trim(),t:d.t,on:1}); audit("Medicine master added",d.n); toast("Medicine added"); return null})}
+function inviteModal(){openModal("Invite Team Member (demo)",[["n","Full name","text","required",true],["r","Role","select",["Doctor","Receptionist","Clinic Admin","Franchise Admin"]],["b","Branch scope","select",S.branches.map(x=>x.name)]],
+ d=>{if(!d.n.trim()) return "Enter a name."; S.team.push({n:d.n.trim(),r:d.r,b:d.b,on:1}); audit("User invited",d.n+" · "+d.r); toast("Invitation queued (demo — no email sent)"); return null})}
+function notifModal(){openModal("Queue Demo Notification",[["to","Recipient","select",S.patients.map(p=>p.name)],["ch","Channel","select",["WhatsApp (prototype)","Email (prototype)","SMS (prototype)","In-app"]],["msg","Message","text","required",true]],
+ d=>{S.notifLog.unshift({d:today(),to:d.to,ch:d.ch,msg:d.msg,st:"Queued (demo)"}); toast("Queued for demo — no real message sent"); return null})}
+function toggleMaster(i){S.treatmentMaster[i].on=S.treatmentMaster[i].on?0:1;touch(S.treatmentMaster[i]);save();render()}
+function toggleMed(i){S.medicineMaster[i].on=S.medicineMaster[i].on?0:1;touch(S.medicineMaster[i]);save();render()}
+/* boot */
+render();
+</script>
+</body>
+</html>
