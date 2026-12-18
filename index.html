@@ -201,16 +201,18 @@ function seed(){
    {d:addDays(M,5),actor:"Rahul Verma",action:"Container finished",detail:"Gloves GL-221 C2",scope:"Satellite"},
    {d:addDays(M,1),actor:"Sneha Iyer",action:"Patient registered",detail:"P-1001 Aarav Mehta",scope:"Navrangpura"}],
   notifLog:[{d:addDays(M,8),to:"Aarav Mehta",ch:"WhatsApp (prototype)",msg:"Follow-up reminder — RCT review",st:"Queued (demo)"},{d:addDays(M,7),to:"Priya Nair",ch:"Email (prototype)",msg:"Implant healing check overdue",st:"Queued (demo)"},{d:addDays(M,6),to:"Staff — Navrangpura",ch:"In-app",msg:"Low stock: Lignocaine cartridges at threshold",st:"Shown"}],
-  settings:{consumption:"Hybrid",multiContainer:false,crossBranchSearch:false,franchisePatientDetail:false,reminderTime:"19:30",expiryWarnDays:45,recCost:true,recClinical:false,currency:"INR (₹)",timezone:"Asia/Kolkata",senderEmail:"care@smiledental.example",senderWa:"+91 98765 00000",channels:{email:true,whatsapp:true,sms:false},valuation:"FIFO (illustrative — pending confirmation)"}
+  queue:[],queueHistory:[],
+  settings:{consumption:"Hybrid",multiContainer:false,crossBranchSearch:false,franchisePatientDetail:false,reminderTime:"19:30",expiryWarnDays:45,recCost:true,recClinical:false,currency:"INR (₹)",timezone:"Asia/Kolkata",senderEmail:"care@smiledental.example",senderWa:"+91 98765 00000",channels:{email:true,whatsapp:true,sms:false},valuation:"FIFO (illustrative — pending confirmation)",queuePerms:{add:true,assign:true,call:true,emergency:true,reorder:true,status:true,cancel:true}}
  };
 }
 let S; try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
 if(!S.settings) S=seed();
+if(!S.queue) S.queue=[]; if(!S.queueHistory) S.queueHistory=[]; if(S.settings&&!S.settings.queuePerms) S.settings.queuePerms={add:true,assign:true,call:true,emergency:true,reorder:true,status:true,cancel:true};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Browser storage is full — changes kept for this session only.")}};
 const audit=(action,detail)=>S.audit.unshift({d:today(),actor:actorName(),action,detail,scope:branchName(state.branch)});
 /* ---------- state ---------- */
 const ROLES={doctor:"Doctor",receptionist:"Receptionist",admin:"Clinic Admin",franchise:"Franchise Admin"};
-const state={role:"receptionist",view:"dash",arg:null,branch:"BR1",from:monthStart(),to:today(),ptab:"overview",search:"",pfilter:"all",theme:localStorage.getItem("dentaldesk-theme")||"light"};
+const state={role:"receptionist",view:"dash",arg:null,branch:"BR1",from:monthStart(),to:today(),ptab:"overview",search:"",pfilter:"all",tfilter:"all",qfilter:"all",qDocFilter:"all",qSendDoc:"",queueCtx:null,theme:localStorage.getItem("dentaldesk-theme")||"light"};
 document.documentElement.dataset.theme=state.theme;
 const actorName=()=>({doctor:"Dr. Meera Shah",receptionist:"Sneha Iyer",admin:"Nisha Rao",franchise:"Vikram Shah"}[state.role]);
 const branchName=id=>(S.branches.find(b=>b.id===id)||{}).name||id;
@@ -231,7 +233,34 @@ const allocSum=(tid,type)=>S.ledger.filter(l=>l.type===type).reduce((a,l)=>a+(l.
 const tPaid=t=>allocSum(t.id,"payment"), tRefund=t=>allocSum(t.id,"refund"), tDisc=t=>allocSum(t.id,"discount"), tWrite=t=>allocSum(t.id,"writeoff");
 const tNetPaid=t=>tPaid(t)-tRefund(t);
 const tDue=t=>Math.max(0, t.price - tDisc(t) - tNetPaid(t) - tWrite(t));
-const pDue=pid=>S.treatments.filter(t=>t.pid===pid).reduce((a,t)=>a+tDue(t),0);
+const consultAllocSum=(cid,type)=>S.ledger.filter(l=>l.type===type).reduce((a,l)=>a+(l.alloc||[]).filter(x=>x.cid===cid).reduce((x,y)=>x+Number(y.amt),0),0);
+const cNetPaid=c=>{const fromLedger=consultAllocSum(c.id,"payment")-consultAllocSum(c.id,"refund"); return fromLedger||(+c.paid||0)};
+const cDue=c=>Math.max(0,(+c.charge||0)-cNetPaid(c));
+const consultDueTotal=pid=>S.consultations.filter(c=>!pid||c.pid===pid).reduce((a,c)=>a+cDue(c),0);
+const pDue=pid=>S.treatments.filter(t=>t.pid===pid).reduce((a,t)=>a+tDue(t),0)+consultDueTotal(pid);
+const allocLabel=a=>a.tid?esc((trt(a.tid)||{}).name||a.tid):(a.cid?"Consultancy ("+esc(a.cid)+")":"—");
+/* Parent-child consultancy: old records have no type/parentId, so they read as Initial with no parent. Nothing is rewritten. */
+const consType=c=>c.type||(c.parentId?"Follow-up":"Initial");
+const consBranch=c=>c.branch||(pat(c.pid)||{}).branch||"";
+const consChildren=id=>S.consultations.filter(c=>c.parentId===id).slice().sort((a,b)=>(a.d||"").localeCompare(b.d||""));
+const consInitials=pid=>S.consultations.filter(c=>c.pid===pid&&consType(c)==="Initial");
+/* ---------- Patient Queue (separate from patient and consultation records) ---------- */
+const Q_ACTIVE=["Waiting","Called","In Consultation","On Hold"];
+const qBranch=()=>state.branch==="ALL"?"BR1":state.branch;
+const qToday=()=> (S.queue||[]).filter(q=>q.qdate===today()&&q.branch===qBranch());
+const qNow=()=>new Date().toISOString();
+const qTime=iso=>{if(!iso)return "—";const d=new Date(iso);return isNaN(d)?iso:d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})};
+const qWaitMins=q=>{const end=q.startedAt?new Date(q.startedAt):new Date();const st=new Date(q.arrivedAt);return isNaN(st)?0:Math.max(0,Math.round((end-st)/60000))};
+const qWaitTxt=q=>{const m=qWaitMins(q);return m<60?m+"m":Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"m"};
+const qAvgWait=()=>{const started=qToday().filter(q=>q.startedAt); if(!started.length)return "—"; const avg=Math.round(started.reduce((a,q)=>a+qWaitMins(q),0)/started.length); return avg<60?avg+"m":Math.floor(avg/60)+"h "+String(avg%60).padStart(2,"0")+"m"};
+const qSort=(a,b)=>{const rank=s=>({Waiting:0,Called:1,"In Consultation":2,"On Hold":3,Completed:4,Skipped:5,Cancelled:6}[s]??9); const r=rank(a.status)-rank(b.status); if(r)return r; if(["Waiting","Called"].includes(a.status)){const pr=(a.priority==="Emergency"?0:1)-(b.priority==="Emergency"?0:1); if(pr)return pr;} return (a.pos||0)-(b.pos||0)};
+const qCandidates=docId=>qToday().filter(q=>q.status==="Waiting"&&(!docId||q.doctor===docId)).sort((a,b)=>((a.priority==="Emergency"?0:1)-(b.priority==="Emergency"?0:1))||((a.pos||0)-(b.pos||0)));
+const currDocId=()=>state.role==="doctor"?"DR1":"";
+const qPerm=action=>{ if(state.role==="admin")return true; if(state.role==="doctor")return ["status","call"].includes(action); if(state.role==="receptionist")return !!(S.settings.queuePerms||{})[action]; return false };
+const qCanEntry=(action,q)=>{ if(state.role==="doctor") return q.doctor===currDocId()&&qPerm(action); return qPerm(action) };
+const qHist=(q,prevStatus,prevPos,prevPriority,reason="")=>{ (S.queueHistory=S.queueHistory||[]).push({qid:q.id,prevStatus:prevStatus??q.status,newStatus:q.status,prevPos:prevPos??q.pos,newPos:q.pos,prevPriority:prevPriority??q.priority,newPriority:q.priority,by:actorName(),reason,at:qNow(),branch:q.branch,qdate:q.qdate}) };
+const qSetStatus=(q,st,reason="")=>{const ps=q.status,pp=q.pos,ppr=q.priority; q.status=st; if(st==="Called")q.calledAt=qNow(); if(st==="In Consultation")q.startedAt=qNow(); if(st==="Completed")q.completedAt=qNow(); q.updatedAt=qNow(); qHist(q,ps,pp,ppr,reason)};
+function linkQueueConsult(pid,cid){ let e=null; if(state.queueCtx) e=(S.queue||[]).find(x=>x.id===state.queueCtx.qid&&x.pid===pid); if(!e) e=(S.queue||[]).find(x=>x.pid===pid&&x.status==="In Consultation"&&!x.consultId); if(e&&!e.consultId){ e.consultId=cid; e.updatedAt=qNow(); audit("Queue entry linked to consultancy",e.id+" (Q"+e.qnum+") → "+cid); } }
 const inRange=d=>d>=state.from&&d<=state.to;
 const ledgerInRange=()=>S.ledger.filter(l=>inRange(l.d));
 const sumLedger=(type,rows)=> (rows||ledgerInRange()).filter(l=>l.type===type).reduce((a,l)=>a+(l.alloc||[]).reduce((x,y)=>x+Number(y.amt),0),0);
@@ -244,6 +273,7 @@ const lowStock=p=>stockCount(p)<=p.threshold;
 const NAV=[
  ["dash","Dashboard","▦","doctor,receptionist,admin,franchise"],
  ["patients","Patients","◉","doctor,receptionist,admin"],
+ ["queue","Patient Queue","☰","doctor,receptionist,admin"],
  ["consultations","Consultations","✎","doctor,admin"],
  ["treatments","Treatments","✚","doctor,receptionist,admin"],
  ["prescriptions","Prescriptions","℞","doctor,receptionist,admin"],
@@ -271,13 +301,13 @@ const tag=(txt,cls="")=>`<span class="tag ${cls}">${esc(txt)}</span>`;
 const statusTag=s=>tag(s, s==="Completed"||s==="Finished"?"ok": s==="Ongoing"||s==="In Use"?"info": s==="On Hold"||s==="Planned"||s==="Unopened"||s==="Due"?"warn": s==="Cancelled"?"bad":"");
 const card=(label,val,sub="",view="")=>`<div class="card ${view?"click":""}" ${view?`onclick="go('${view}')" tabindex="0" role="button"`:''}><small>${label}</small><b>${val}</b>${sub?`<div class="d">${sub}</div>`:""}</div>`;
 const tbl=(heads,rows,empty="Nothing here yet.",foot="")=>`<div class="tblwrap"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")||`<tr><td colspan="${heads.length}" class="empty">${empty}</td></tr>`}</tbody>${foot}</table></div>`;
-const dateFilter=()=>`<div class="filters noprint"><label class="mut">From <input type="date" value="${state.from}" onchange="state.from=this.value;render()"></label><label class="mut">To <input type="date" value="${state.to}" onchange="state.to=this.value;render()"></label><button class="btn sm" onclick="state.from=monthStart();state.to=today();render()">This month</button><span class="mut">All figures use payment/adjustment date unless stated.</span></div>`;
+const dateFilter=(withTx=false)=>`<div class="filters noprint"><label class="mut">From <input type="date" value="${state.from}" onchange="state.from=this.value;render()"></label><label class="mut">To <input type="date" value="${state.to}" onchange="state.to=this.value;render()"></label><button class="btn sm" onclick="state.from=monthStart();state.to=today();render()">This month</button>${withTx?`<label class="mut">Treatment <select onchange="state.tfilter=this.value;render()"><option value="all" ${state.tfilter==="all"?"selected":""}>All treatments</option>${[...new Set(S.treatments.map(t=>t.name))].sort().map(n=>`<option value="${esc(n)}" ${state.tfilter===n?"selected":""}>${esc(n)}</option>`).join("")}</select></label>`:""}<span class="mut">All figures use payment/adjustment date unless stated.</span></div>`;
 const fuStatus=f=> f.status!=="Due"?f.status : (f.d<today()?"Overdue": f.d===today()?"Due today":"Due");
 const fuTag=f=>{const s=fuStatus(f);return tag(s, s==="Completed"?"ok": s.startsWith("Overdue")?"bad": s==="Due today"?"warn":"info")};
 function render(){
  normStamps();
  if(!can(state.view)) state.view = state.role==="franchise" ? "franchise" : "dash";
- const groups=[["Overview",["dash"]],["Patient Care",["patients","consultations","treatments","prescriptions","followups"]],["Finance",["payments","reports"]],["Inventory",["inventory","purchases","containers","movements","suppliers"]],["Administration",["masters","team","settings","franchise","notifications","audit"]]];
+ const groups=[["Overview",["dash"]],["Patient Care",["patients","queue","consultations","treatments","prescriptions","followups"]],["Finance",["payments","reports"]],["Inventory",["inventory","purchases","containers","movements","suppliers"]],["Administration",["masters","team","settings","franchise","notifications","audit"]]];
  const overdue=S.followups.filter(f=>fuStatus(f).startsWith("Overdue")).length;
  $("#side").innerHTML=`
   <div class="logo"><div class="mk">✚</div><div><b>DentalDesk Pro</b><small>Smile Dental Group</small></div></div>
@@ -287,7 +317,7 @@ function render(){
   <select aria-label="Branch context" onchange="state.branch=this.value;toast('Context: '+branchName(state.branch));render()">${state.role==="franchise"?`<option value="ALL" ${state.branch==="ALL"?"selected":""}>Franchise — all branches (consolidated)</option>`:""}${S.branches.map(b=>`<option value="${b.id}" ${state.branch===b.id?"selected":""}>${esc(b.name)} · ${esc(b.city)}</option>`).join("")}</select>
   ${groups.map(([g,vs])=>{const items=vs.filter(v=>can(v));return items.length?`<div class="navh">${g}</div><nav>${items.map(v=>{const n=NAV.find(x=>x[0]===v);return `<a class="${state.view===v||(v==="patients"&&state.view==="profile")?"on":""}" onclick="go('${v}')"><span>${n[2]}</span>${n[1]}${v==="followups"&&overdue?`<span class="bd">${overdue}</span>`:""}</a>`}).join("")}</nav>`:""}).join("")}
   <div class="sidefoot"><b style="color:#fff">Need help?</b><br>Demo data resets from Clinic Settings. Production database: <b>MySQL</b>.</div>`;
- const titles={dash:["Dashboard",ROLES[state.role]+" · "+(state.branch==="ALL"?"Franchise consolidated":branchName(state.branch))],patients:["Patients","Search by ID, name or phone"],profile:["Patient Profile",""],consultations:["Consultations",""],treatments:["Treatments",""],prescriptions:["Prescriptions",""],followups:["Follow-ups",""],payments:["Payments & Refunds","Append-only ledger"],reports:["Financial Reports","Treatment-wise revenue & outstanding"],inventory:["Products & Stock",""],purchases:["Purchases","Batch-wise buying"],containers:["Container Tracking","Open ≠ consumed"],movements:["Stock Movement History",""],suppliers:["Suppliers","Expanded scope"],masters:["Treatment & Medicine Masters",""],team:["Team & Access","RBAC"],settings:["Clinic Settings",""],franchise:["Franchise / Organization",""],notifications:["Notifications","Prototype — no real messages sent"],audit:["Audit Log",""]};
+ const titles={dash:["Dashboard",ROLES[state.role]+" · "+(state.branch==="ALL"?"Franchise consolidated":branchName(state.branch))],patients:["Patients","Search by ID, name or phone"],queue:["Patient Queue","Today · common queue · FIFO with emergency first"],profile:["Patient Profile",""],consultations:["Consultations",""],treatments:["Treatments",""],prescriptions:["Prescriptions",""],followups:["Follow-ups",""],payments:["Payments & Refunds","Append-only ledger"],reports:["Financial Reports","Treatment-wise revenue & outstanding"],inventory:["Products & Stock",""],purchases:["Purchases","Batch-wise buying"],containers:["Container Tracking","Open ≠ consumed"],movements:["Stock Movement History",""],suppliers:["Suppliers","Expanded scope"],masters:["Treatment & Medicine Masters",""],team:["Team & Access","RBAC"],settings:["Clinic Settings",""],franchise:["Franchise / Organization",""],notifications:["Notifications","Prototype — no real messages sent"],audit:["Audit Log",""]};
  const t=titles[state.view]||["DentalDesk Pro",""];
  $("#hdr").innerHTML=`
   <div class="crumb">${t[0]}<small>${esc(t[1])}</small></div>
@@ -296,6 +326,8 @@ function render(){
   <button class="iconbtn" id="themeBtn" title="Toggle dark mode" onclick="toggleTheme()" aria-label="Toggle dark mode">${state.theme==="dark"?"☀":"☾"}</button>
   <div class="rel"><button class="btn" onclick="togglePop('userpop')">${esc(actorName())} · ${ROLES[state.role]} ▾</button><div id="userpop"></div></div>`;
  $("#view").innerHTML=VIEWS[state.view]?VIEWS[state.view]():"<div class='box'>Coming soon.</div>";
+ if(window.__qTimer){clearInterval(window.__qTimer);window.__qTimer=null}
+ if(state.view==="queue"){window.__qTimer=setInterval(()=>{if(state.view==="queue")render()},60000)}
  if(state.view==="profile"&&(state.focusTx||[]).length){ setTimeout(()=>{const el=document.getElementById("tx-"+state.focusTx[0]); if(el&&el.scrollIntoView) el.scrollIntoView({block:"center",behavior:"smooth"})},60); }
 }
 function togglePop(id){const el=document.getElementById(id); if(!el) return; const open=el.innerHTML!==""; $$(".pop").forEach(p=>p.remove());
@@ -338,27 +370,54 @@ function confirmDo(msg,fn){if(confirm(msg)) {fn();save();render()}}
 <script>
 /* ---------- VIEWS ---------- */
 const treatRows=(list)=>list.map(t=>`<tr class="clk" onclick="go('profile','${t.pid}')"><td><b>${esc(pat(t.pid).name)}</b><br><small class="mut">${t.pid}</small></td><td>${esc(t.name)}<br><small class="mut">${t.id} · ${esc(branchName(t.branch))}</small></td><td>${statusTag(t.status)}</td><td>${t.sessions.length}</td><td>${money(t.price)}</td><td>${money(tNetPaid(t))}</td><td class="${tDue(t)>0?"neg":""}">${money(tDue(t))}</td></tr>`);
+const qActionsHTML=q=>{const b=[];
+ if(q.status==="Waiting"&&qCanEntry("call",q)) b.push(`<button class="btn sm p" onclick="qCall('${q.id}')">Call patient</button>`);
+ if(q.status==="Called"&&qCanEntry("call",q)) b.push(`<button class="btn sm p" onclick="qStart('${q.id}')">Start consultation</button>`);
+ if(q.status==="In Consultation"&&qCanEntry("status",q)) b.push(`<button class="btn sm" onclick="qSet('${q.id}','Completed')">Complete</button>`);
+ if(["Waiting","Called","In Consultation"].includes(q.status)&&qCanEntry("status",q)) b.push(`<button class="btn sm" onclick="qSet('${q.id}','On Hold')">On Hold</button>`);
+ if(q.status==="On Hold"&&qCanEntry("status",q)) b.push(`<button class="btn sm p" onclick="qSet('${q.id}','Waiting')">Resume</button>`);
+ if(["Waiting","Called","On Hold"].includes(q.status)&&qCanEntry("status",q)) b.push(`<button class="btn sm" onclick="qSet('${q.id}','Skipped')">Skip</button>`);
+ if(q.status==="Skipped"&&qCanEntry("status",q)) b.push(`<button class="btn sm p" onclick="qRecall('${q.id}')">Recall</button>`);
+ if(["Waiting","Called"].includes(q.status)&&qCanEntry("emergency",q)) b.push(`<button class="btn sm ${q.priority==="Emergency"?"":"danger"}" onclick="qEmergency('${q.id}')">${q.priority==="Emergency"?"Remove emergency":"Mark emergency"}</button>`);
+ if(q.status==="Waiting"&&qCanEntry("reorder",q)) b.push(`<button class="btn sm" onclick="qMove('${q.id}',-1)">↑ Up</button> <button class="btn sm" onclick="qMove('${q.id}',1)">↓ Down</button>`);
+ if(Q_ACTIVE.includes(q.status)&&qCanEntry("assign",q)) b.push(`<button class="btn sm" onclick="qDoctorModal('${q.id}')">Change doctor</button>`);
+ if(Q_ACTIVE.includes(q.status)&&qCanEntry("cancel",q)) b.push(`<button class="btn sm danger" onclick="qSet('${q.id}','Cancelled')">Cancel</button>`);
+ return b.join(" ")||'<span class="mut">—</span>'};
 const twReport=()=>{const g={};S.treatments.forEach(t=>{const r=g[t.name]=g[t.name]||{c:0,val:0,disc:0,net:0,due:0};r.c++;r.val+=t.price;r.disc+=tDisc(t);r.net+=tNetPaid(t);r.due+=tDue(t)});return Object.entries(g).sort((a,b)=>b[1].val-a[1].val)};
+const tAgreedDate=t=>(t.priceHist&&t.priceHist[0]&&t.priceHist[0].d)||t.start||"";
+const dashTreats=()=>S.treatments.filter(t=>state.tfilter==="all"||t.name===state.tfilter);
+const ledgerNetFor=(ids,key)=>ledgerInRange().reduce((a,l)=>{const s=(l.alloc||[]).filter(x=>ids.has(x[key])).reduce((x,y)=>x+Number(y.amt),0); return a+(l.type==="payment"?s:l.type==="refund"?-s:0)},0);
+const dashMoney=()=>{const ts=dashTreats(), ids=new Set(ts.map(t=>t.id));
+ const total=ts.filter(t=>{const d=tAgreedDate(t);return d&&inRange(d)}).reduce((a,t)=>a+t.price,0);
+ let collected=ledgerNetFor(ids,"tid"), outstanding=ts.reduce((a,t)=>a+tDue(t),0), cTotal=0,cCollected=0,cDue=0;
+ if(state.tfilter==="all"){const cs=S.consultations; cTotal=cs.filter(c=>c.d&&inRange(c.d)).reduce((a,c)=>a+(+c.charge||0),0); cCollected=ledgerNetFor(new Set(cs.map(c=>c.id)),"cid"); cDue=consultDueTotal(); collected+=cCollected; outstanding+=cDue;}
+ return {total,collected,outstanding,cTotal,cCollected,cDue,ts}};
+const dashBreakupRows=()=>{const g={}; dashTreats().forEach(t=>{const r=g[t.name]=g[t.name]||{val:0,coll:0,due:0,ids:new Set()}; r.ids.add(t.id); const d=tAgreedDate(t); if(d&&inRange(d)) r.val+=t.price; r.due+=tDue(t)});
+ Object.values(g).forEach(r=>{r.coll=ledgerNetFor(r.ids,"tid")}); return Object.entries(g).map(([n,r])=>({name:n,val:r.val,coll:r.coll,due:r.due})).sort((a,b)=>b.val-a.val||b.due-a.due)};
+const dashMoneyCard=(label,val,sub)=>`<div class="card click" onclick="showDashBreakup()" tabindex="0" role="button"><small>${label}</small><b>${val}</b>${sub?`<div class="d">${sub}</div>`:""}</div>`;
 const VIEWS={
 dash(){
  const rows=ledgerInRange(), gross=sumLedger("payment",rows), refunds=sumLedger("refund",rows), discs=sumLedger("discount",rows);
  const netColl=gross-refunds, outAll=S.treatments.reduce((a,t)=>a+tDue(t),0);
- const ongoing=S.treatments.filter(t=>t.status==="Ongoing"), low=S.products.filter(lowStock), exp=S.products.filter(expSoon);
+ const ongoing=dashTreats().filter(t=>t.status==="Ongoing"), low=S.products.filter(lowStock), exp=S.products.filter(expSoon);
+ const dm=dashMoney(), rangeSub=dIN(state.from)+" – "+dIN(state.to)+(state.tfilter==="all"?"":" · "+esc(state.tfilter));
+ const moneyCards=`${dashMoneyCard("Total treatment amount",money(dm.total),"Agreed in selected period · click for break-up")}${dashMoneyCard("Amount collected",money(dm.collected),"Net (payments − refunds) in period · click for break-up")}${dashMoneyCard("Outstanding balance",money(dm.outstanding),"Still pending today · click for break-up")}`;
  const dueF=S.followups.filter(f=>["Due","Due today"].includes(fuStatus(f))), overF=S.followups.filter(f=>fuStatus(f).startsWith("Overdue"));
  const newP=S.patients.filter(p=>inRange(p.reg)).length, todayColl=S.ledger.filter(l=>l.d===today()&&l.type==="payment").reduce((a,l)=>a+l.alloc.reduce((x,y)=>x+ +y.amt,0),0);
- const head=`<div class="hrow"><div><h1>${state.role==="franchise"?"Franchise overview":state.role==="doctor"?"Good day, "+actorName():state.role==="admin"?"Clinic overview":"Today at the front desk"}</h1><p class="sub">${dIN(state.from)} – ${dIN(state.to)} · ${state.branch==="ALL"?"All branches (consolidated, aggregate only)":esc(branchName(state.branch))} · INR</p></div><div class="noprint"><button class="btn" onclick="go('patients')">Find patient</button> ${state.role!=="franchise"?`<button class="btn p" onclick="registerPatient()">+ Register patient</button>`:""}</div></div>${dateFilter()}`;
- const treatWise=`<div class="box"><h3>Treatment-wise value & outstanding ${hideMoney()?'<span class="tag warn">Amounts hidden for this role</span>':""}</h3><div class="bars">${twReport().slice(0,5).map(([n,r])=>{const mx=Math.max(...twReport().map(x=>x[1].val),1);return `<div><span>${esc(n)}</span><span class="bar"><i style="width:${Math.round(r.val/mx*100)}%"></i></span><span class="right">${money(r.val)} · due ${money(r.due)}</span></div>`}).join("")}</div><button class="btn sm" onclick="go('reports')">Open full financial report →</button></div>`;
+ const head=`<div class="hrow"><div><h1>${state.role==="franchise"?"Franchise overview":state.role==="doctor"?"Good day, "+actorName():state.role==="admin"?"Clinic overview":"Today at the front desk"}</h1><p class="sub">${dIN(state.from)} – ${dIN(state.to)} · ${state.branch==="ALL"?"All branches (consolidated, aggregate only)":esc(branchName(state.branch))} · INR</p></div><div class="noprint"><button class="btn" onclick="go('patients')">Find patient</button> ${state.role!=="franchise"?`<button class="btn p" onclick="registerPatient()">+ Register patient</button>`:""}</div></div>${dateFilter(true)}`;
+ const twFiltered=twReport().filter(([n])=>state.tfilter==="all"||n===state.tfilter);
+ const treatWise=`<div class="box"><h3>Treatment-wise value & outstanding ${hideMoney()?'<span class="tag warn">Amounts hidden for this role</span>':""}</h3><div class="bars">${twFiltered.slice(0,5).map(([n,r])=>{const mx=Math.max(...twFiltered.map(x=>x[1].val),1);return `<div><span>${esc(n)}</span><span class="bar"><i style="width:${Math.round(r.val/mx*100)}%"></i></span><span class="right">${money(r.val)} · due ${money(r.due)}</span></div>`}).join("")||'<p class="mut">No treatments match this filter.</p>'}</div><button class="btn sm" onclick="go('reports')">Open full financial report →</button></div>`;
  const fuBox=`<div class="box"><h3>Follow-ups needing attention</h3>${[...overF,...dueF].slice(0,5).map(f=>`<p style="margin:7px 0">${fuTag(f)} <b>${esc(pat(f.pid).name)}</b> — ${esc(f.notes)}<br><small class="mut">${dIN(f.d)} · ${f.kind}${f.tid?" · "+esc((trt(f.tid)||{}).name||""):""}</small></p>`).join("")||'<p class="mut">No follow-ups due.</p>'}<button class="btn sm" onclick="go('followups')">View all follow-ups</button></div>`;
  const invBox=`<div class="box"><h3>Inventory alerts</h3>${low.map(p=>`<p style="margin:6px 0">${tag("Low stock","bad")} ${esc(p.name)} — ${stockCount(p)} container(s) left (threshold ${p.threshold})</p>`).join("")}${exp.map(p=>`<p style="margin:6px 0">${tag("Expiry soon","warn")} ${esc(p.name)} — earliest batch expires ${dIN(p.containers.filter(c=>c.st!=="Finished").map(c=>c.exp).sort()[0])}</p>`).join("")}${!low.length&&!exp.length?'<p class="mut">Stock healthy.</p>':""}<button class="btn sm" onclick="go('inventory')">Open inventory</button></div>`;
- if(state.role==="franchise") return head+`<div class="cards">${card("Franchisees / branches","2 / 4","Shah Dental LLP · Patel Dental LLP","franchise")}${card("Patients (network)",S.patients.length,"Aggregate only — no patient detail","franchise")}${card("Treatment value",money(S.treatments.reduce((a,t)=>a+t.price,0)),"Current agreed value","reports")}${card("Net collections",money(netColl),"Payments − refunds, selected period","reports")}${card("Outstanding",money(outAll),"Across permitted branches","reports")}${card("Ongoing treatments",ongoing.length,"","treatments")}</div>`+treatWise+`<div class="box"><h3>Branch comparison</h3><p class="sub">Patient-level clinical detail stays at the clinic unless explicitly granted (Settings → Franchise privacy).</p></div>`+VIEWS.franchise(true);
- if(state.role==="receptionist") return head+`<div class="cards">${card("Payments collected today",money(todayColl),"Cash + UPI + card + transfer","payments")}${card("New registrations",newP,"Selected period","patients")}${card("Follow-ups due / overdue",dueF.length+" / "+overF.length,"","followups")}${card("Patients with balance due",new Set(S.treatments.filter(t=>tDue(t)>0).map(t=>t.pid)).size,hideMoney()?"Visibility off in settings":"See Payments","payments")}${card("Low-stock products",low.length,"Update stock before "+S.settings.reminderTime,"inventory")}${card("Ongoing treatments",ongoing.length,"Across doctors","treatments")}</div>
+ if(state.role==="franchise") return head+`<div class="cards">${card("Franchisees / branches","2 / 4","Shah Dental LLP · Patel Dental LLP","franchise")}${card("Patients (network)",S.patients.length,"Aggregate only — no patient detail","franchise")}${moneyCards}${card("Ongoing treatments",ongoing.length,"","treatments")}</div>`+treatWise+`<div class="box"><h3>Branch comparison</h3><p class="sub">Patient-level clinical detail stays at the clinic unless explicitly granted (Settings → Franchise privacy).</p></div>`+VIEWS.franchise(true);
+ if(state.role==="receptionist") return head+`<div class="cards">${moneyCards}${card("New registrations",newP,"Selected period","patients")}${card("Follow-ups due / overdue",dueF.length+" / "+overF.length,"","followups")}${card("Patients with balance due",new Set(S.patients.filter(p=>pDue(p.id)>0).map(p=>p.id)).size,hideMoney()?"Visibility off in settings":"See Payments","payments")}${card("Low-stock products",low.length,"Update stock before "+S.settings.reminderTime,"inventory")}${card("Ongoing treatments",ongoing.length,"Across doctors","treatments")}</div>
  <div class="box noprint"><h3>Quick actions</h3><button class="btn p" onclick="registerPatient()">Register patient</button> <button class="btn" onclick="go('patients')">Search patient</button> <button class="btn" onclick="paymentModal()">Record payment</button> <button class="btn" onclick="go('followups')">Follow-ups</button> <button class="btn" onclick="go('containers')">Update containers</button> <button class="btn" onclick="purchaseModal()">Add purchase</button></div>
  <div class="grid2"><div>${fuBox}</div><div>${invBox}</div></div>
  <h2>Ongoing treatments</h2>${tbl(["Patient","Treatment","Status","Sessions","Agreed","Collected","Due"],treatRows(ongoing),"No ongoing treatments.")}`;
- if(state.role==="doctor") return head+`<div class="cards">${card("Ongoing treatments",ongoing.length,"","treatments")}${card("Completed",S.treatments.filter(t=>t.status==="Completed").length,"All time","treatments")}${card("Treatment value",money(S.treatments.reduce((a,t)=>a+t.price,0)),"Current agreed, selected scope","reports")}${card("Net collections",money(netColl),"If financial view permitted","payments")}${card("Outstanding receivables",money(outAll),"Including completed-with-balance","reports")}${card("Follow-ups overdue",overF.length,"Needs review","followups")}</div><div class="grid3"><div>${treatWise}</div><div>${fuBox}</div></div><h2>Recent consultations</h2>${tbl(["Date","Patient","Complaint","Suggestion"],S.consultations.slice().reverse().slice(0,5).map(c=>`<tr class="clk" onclick="go('profile','${c.pid}')"><td>${dIN(c.d)}</td><td><b>${esc(pat(c.pid).name)}</b></td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td></tr>`))}<h2>Ongoing treatments</h2>${tbl(["Patient","Treatment","Status","Sessions","Agreed","Collected","Due"],treatRows(ongoing))}`;
+ if(state.role==="doctor") return head+`<div class="cards">${card("Ongoing treatments",ongoing.length,"","treatments")}${card("Completed",S.treatments.filter(t=>t.status==="Completed").length,"All time","treatments")}${moneyCards}${card("Follow-ups overdue",overF.length,"Needs review","followups")}</div><div class="grid3"><div>${treatWise}</div><div>${fuBox}</div></div><h2>Recent consultations</h2>${tbl(["Date","Patient","Complaint","Suggestion"],S.consultations.slice().reverse().slice(0,5).map(c=>`<tr class="clk" onclick="go('profile','${c.pid}')"><td>${dIN(c.d)}</td><td><b>${esc(pat(c.pid).name)}</b></td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td></tr>`))}<h2>Ongoing treatments</h2>${tbl(["Patient","Treatment","Status","Sessions","Agreed","Collected","Due"],treatRows(ongoing))}`;
  /* admin */
  const spend=S.products.reduce((a,p)=>a+p.containers.reduce((x,c)=>x+c.cost,0),0), stockVal=S.products.reduce((a,p)=>a+p.containers.filter(c=>c.st!=="Finished").reduce((x,c)=>x+c.cost,0),0);
- return head+`<div class="cards">${card("Total patients",S.patients.length,newP+" new in period","patients")}${card("Active team",S.team.filter(x=>x.on).length,"Doctors + staff","team")}${card("Ongoing / completed",ongoing.length+" / "+S.treatments.filter(t=>t.status==="Completed").length,"","treatments")}${card("Treatment value",money(S.treatments.reduce((a,t)=>a+t.price,0)),"","reports")}${card("Net collections",money(netColl),"Gross "+money(gross),"payments")}${card("Outstanding",money(outAll),"","reports")}${card("Discounts / refunds",money(discs)+" / "+money(refunds),"Selected period","reports")}${card("Stock value / spend",inr(stockVal)+" / "+inr(spend),"Valuation: "+S.settings.valuation,"inventory")}</div><div class="grid3"><div>${treatWise}</div><div>${invBox}</div></div><div class="grid2"><div>${fuBox}</div><div class="box"><h3>Recent audit activity</h3>${S.audit.slice(0,5).map(a=>`<p style="margin:7px 0"><b>${esc(a.action)}</b> — ${esc(a.detail)}<br><small class="mut">${esc(a.actor)} · ${dIN(a.d)} · ${esc(a.scope)}</small></p>`).join("")}<button class="btn sm" onclick="go('audit')">Open audit log</button></div></div>`;
+ return head+`<div class="cards">${card("Total patients",S.patients.length,newP+" new in period","patients")}${card("Active team",S.team.filter(x=>x.on).length,"Doctors + staff","team")}${card("Ongoing / completed",ongoing.length+" / "+S.treatments.filter(t=>t.status==="Completed").length,"","treatments")}${moneyCards}${card("Discounts / refunds",money(discs)+" / "+money(refunds),"Selected period","reports")}${card("Stock value / spend",inr(stockVal)+" / "+inr(spend),"Valuation: "+S.settings.valuation,"inventory")}</div><div class="grid3"><div>${treatWise}</div><div>${invBox}</div></div><div class="grid2"><div>${fuBox}</div><div class="box"><h3>Recent audit activity</h3>${S.audit.slice(0,5).map(a=>`<p style="margin:7px 0"><b>${esc(a.action)}</b> — ${esc(a.detail)}<br><small class="mut">${esc(a.actor)} · ${dIN(a.d)} · ${esc(a.scope)}</small></p>`).join("")}<button class="btn sm" onclick="go('audit')">Open audit log</button></div></div>`;
 },
 patients(){
  const q=state.search.toLowerCase();
@@ -378,17 +437,34 @@ profile(){
  const tabs=[["overview","Overview"],["consultations","Consultations ("+cs.length+")"],["treatments","Treatments ("+ts.length+")"],["payments","Payments"],["prescriptions","Prescriptions"],["timeline","Timeline"]];
  let body="";
  if(state.ptab==="overview") body=`<div class="grid2"><div class="box"><h3>Contact & identity</h3><p><b>${esc(p.name)}</b> · ${p.id}<br>Phone ${esc(p.phone)}${p.wa?` · WhatsApp ${esc(p.wa)}`:""}<br>${esc(p.email||"No email")}<br>${esc(p.addr||"")} ${esc(p.city)}<br><span class="mut">Branch: ${esc(branchName(p.branch))} · Registered ${dIN(p.reg)}</span></p></div><div class="box"><h3>Open treatments</h3>${ts.filter(t=>["Ongoing","On Hold","Planned"].includes(t.status)).map(t=>`<p style="margin:6px 0">${statusTag(t.status)} <b>${esc(t.name)}</b> — due ${money(tDue(t))} <button class="btn sm" onclick="sessionModal('${t.id}')">Add session</button></p>`).join("")||'<p class="mut">No open treatments.</p>'}</div></div><div class="box"><h3>Returning patient — what is this visit for?</h3><p class="mut">Continuing a treatment, or starting something new? Multiple treatments may run at the same time.</p><div class="noprint"><button class="btn p" onclick="continueModal('${p.id}')">Continue a live treatment</button> <button class="btn" onclick="consultModal('${p.id}')">Start a new consultation</button></div></div>`;
- if(state.ptab==="consultations") body=tbl(["Date","Doctor","Patient complaints","Doctor suggested","Linked treatments"],cs.map(c=>`<tr><td>${dIN(c.d)}</td><td>${esc(docName(c.doctor))}</td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td><td>${ts.filter(t=>t.cid===c.id).map(t=>esc(t.name)).join(", ")||"—"}</td></tr>`),"No consultations yet.");
+ if(state.ptab==="consultations") body=consultHistoryHTML(cs,ts);
  if(state.ptab==="treatments") body=ts.map(t=>treatmentCard(t)).join("")||'<div class="box empty">No treatments yet. Create a consultation to add one.</div>';
- if(state.ptab==="payments") body=tbl(["Date","Receipt / ID","Type","Method","Allocated to","Amount"],S.ledger.filter(l=>l.pid===p.id).slice().reverse().map(l=>`<tr><td>${dIN(l.d)}</td><td>${l.id}${l.linkedTo?`<br><small class="mut">Linked to ${l.linkedTo}</small>`:""}</td><td>${tag(l.type,l.type==="refund"?"bad":l.type==="payment"?"ok":"warn")}</td><td>${esc(l.method||"—")}</td><td>${l.alloc.map(a=>esc((trt(a.tid)||{}).name||a.tid)).join(", ")}</td><td class="${l.type==="refund"?"neg":""}">${l.type==="refund"?"−":""}${money(l.alloc.reduce((a,x)=>a+ +x.amt,0))}</td></tr>`),"No payments yet.");
+ if(state.ptab==="payments") body=tbl(["Date","Receipt / ID","Type","Method","Allocated to","Amount"],S.ledger.filter(l=>l.pid===p.id).slice().reverse().map(l=>`<tr><td>${dIN(l.d)}</td><td>${l.id}${l.linkedTo?`<br><small class="mut">Linked to ${l.linkedTo}</small>`:""}</td><td>${tag(l.type,l.type==="refund"?"bad":l.type==="payment"?"ok":"warn")}</td><td>${esc(l.method||"—")}</td><td>${l.alloc.map(a=>allocLabel(a)).join(", ")}</td><td class="${l.type==="refund"?"neg":""}">${l.type==="refund"?"−":""}${money(l.alloc.reduce((a,x)=>a+ +x.amt,0))}</td></tr>`),"No payments yet.");
  if(state.ptab==="prescriptions") body=tbl(["Date","Doctor","Medicines","Action"],S.prescriptions.filter(r=>r.pid===p.id).map(r=>`<tr><td>${dIN(r.d)}</td><td>${esc(docName(r.doctor))}</td><td>${r.rows.map(x=>esc(x.med)).join(", ")}</td><td><button class="btn sm" onclick="openRx('${r.id}')">Preview / print</button></td></tr>`),"No prescriptions yet.");
- if(state.ptab==="timeline"){const ev=[...cs.map(c=>({d:c.d,x:"Consultation — "+c.complaint})),...ts.flatMap(t=>t.sessions.map(s=>({d:s.d,x:"Session ("+t.name+") — "+s.work}))),...S.ledger.filter(l=>l.pid===p.id).map(l=>({d:l.d,x:l.type+" "+l.id+" — "+money(l.alloc.reduce((a,y)=>a+ +y.amt,0))})),...S.followups.filter(f=>f.pid===p.id).map(f=>({d:f.d,x:"Follow-up — "+f.notes}))].sort((a,b)=>b.d.localeCompare(a.d));
+ if(state.ptab==="timeline"){const ev=[...cs.map(c=>({d:c.d,x:consType(c)+" consultancy "+c.id+(c.parentId?" (parent "+c.parentId+")":"")+" — "+c.complaint})),...ts.flatMap(t=>t.sessions.map(s=>({d:s.d,x:"Session ("+t.name+") — "+s.work}))),...S.ledger.filter(l=>l.pid===p.id).map(l=>({d:l.d,x:l.type+" "+l.id+" — "+money(l.alloc.reduce((a,y)=>a+ +y.amt,0))})),...S.followups.filter(f=>f.pid===p.id).map(f=>({d:f.d,x:"Follow-up — "+f.notes}))].sort((a,b)=>b.d.localeCompare(a.d));
   body=`<div class="box"><h3>Patient timeline</h3><div class="tl">${ev.map(e=>`<div><b>${dIN(e.d)}</b><br>${esc(e.x)}</div>`).join("")||'<p class="mut">No activity yet.</p>'}</div></div>`}
- return `<div class="hrow"><div style="display:flex;gap:14px;align-items:center">${p.photo?`<img class="avatar" style="width:64px;height:64px" src="${p.photo}" alt="Patient photo">`:`<span class="avatar" style="width:64px;height:64px;font-size:20px">${esc(p.name.split(" ").map(x=>x[0]).slice(0,2).join(""))}</span>`}<div><h1>${esc(p.name)}</h1><p class="sub">${p.id} · ${esc(p.phone)} · ${esc(p.city)} · ${esc(branchName(p.branch))}</p></div></div><div class="noprint"><button class="btn" onclick="go('patients')">← Patients</button> <button class="btn" onclick="consultModal('${p.id}')">New consultation</button> <button class="btn" onclick="treatmentModal('${p.id}')">Add treatment</button> <button class="btn" onclick="followupModal('${p.id}')">Schedule follow-up</button> <button class="btn p" onclick="paymentModal('${p.id}')">Record payment</button></div></div>
+ const qe=state.queueCtx?(S.queue||[]).find(x=>x.id===state.queueCtx.qid&&x.pid===p.id&&x.status==="In Consultation"):null;
+ const qBanner=qe?`<div class="box noprint" style="border-left:4px solid var(--pri)"><h3>Queue visit — Q${qe.qnum} In Consultation</h3><p style="margin:4px 0">Visit purpose: <b>${esc(qe.visitType)}</b>${qe.tid&&trt(qe.tid)?` · Selected treatment: <b>${esc(trt(qe.tid).name)}</b>`:""}${qe.doctor?` · Assigned doctor: <b>${esc(docName(qe.doctor))}</b>`:""}${qe.consultId?` · Linked consultancy: <b>${esc(qe.consultId)}</b>`:" · No consultancy linked to this visit yet."}</p><p class="mut" style="margin:4px 0">Use New Consultation, or Add Follow-up Consultancy under a parent in the Consultations tab. Saving that consultancy links it to this queue entry. Mark the queue entry Completed from Patient Queue when the visit is done.</p><button class="btn p" onclick="consultModal('${p.id}')">New consultation for this visit</button> <button class="btn" onclick="state.ptab='consultations';render()">Open consultations</button> <button class="btn" onclick="go('queue')">← Patient Queue</button></div>`:"";
+ return qBanner+`<div class="hrow"><div style="display:flex;gap:14px;align-items:center">${p.photo?`<img class="avatar" style="width:64px;height:64px" src="${p.photo}" alt="Patient photo">`:`<span class="avatar" style="width:64px;height:64px;font-size:20px">${esc(p.name.split(" ").map(x=>x[0]).slice(0,2).join(""))}</span>`}<div><h1>${esc(p.name)}</h1><p class="sub">${p.id} · ${esc(p.phone)} · ${esc(p.city)} · ${esc(branchName(p.branch))}</p></div></div><div class="noprint"><button class="btn" onclick="go('patients')">← Patients</button> <button class="btn" onclick="consultModal('${p.id}')">New consultation</button> <button class="btn" onclick="treatmentModal('${p.id}')">Add treatment</button> <button class="btn" onclick="followupModal('${p.id}')">Schedule follow-up</button> <button class="btn p" onclick="paymentModal('${p.id}')">Record payment</button></div></div>
  <div class="cards">${card("Outstanding balance",money(due),due>0?"Collect or formally write off (Admin)":"Settled")}${card("Active treatments",ts.filter(t=>t.status==="Ongoing").length,ts.filter(t=>t.status==="On Hold").length+" on hold")}${card("Last visit",dIN(ts.flatMap(t=>t.sessions.map(s=>s.d)).sort().pop()||p.reg),"")}${card("Next follow-up",(()=>{const f=S.followups.filter(x=>x.pid===p.id&&x.status==="Due").sort((a,b)=>a.d.localeCompare(b.d))[0];return f?dIN(f.d):"—"})(),"")}</div>
  <div class="tabs noprint">${tabs.map(([k,l])=>`<button class="${state.ptab===k?"on":""}" onclick="state.ptab='${k}';render()">${l}</button>`).join("")}<button onclick="go('prescriptions')">+ New prescription</button></div>${body}`;
 }
 };
+function consultCardHTML(c,ts,child=false){
+ const linked=ts.filter(t=>t.cid===c.id), rel=c.relTid?trt(c.relTid):null, type=consType(c);
+ return `<div class="box" style="${child?"margin:8px 0 8px 22px;border-left:3px solid var(--pri)":"margin-bottom:10px"}"><div class="hrow" style="margin-bottom:4px"><div><b>${esc(c.id)}</b> ${tag(type,type==="Initial"?"info":"ok")} ${c.parentId?`<small class="mut">Parent: ${esc(c.parentId)}</small>`:""}<br><small class="mut">${dIN(c.d)} · ${esc(docName(c.doctor))} · ${esc(branchName(consBranch(c)))}${c.createdBy?" · Recorded by "+esc(c.createdBy):""}</small></div>${type==="Initial"?`<div class="noprint"><button class="btn sm p" onclick="followupConsultModal('${c.id}')">+ Add Follow-up Consultancy</button></div>`:""}</div>
+ <p style="margin:4px 0"><b>Patient complaints:</b> ${esc(c.complaint)}</p><p style="margin:4px 0"><b>Doctor suggestions:</b> ${esc(c.suggestion)}</p>
+ ${linked.length?`<p class="mut" style="margin:4px 0">Linked treatments: ${linked.map(t=>esc(t.name)).join(", ")}</p>`:""}${rel?`<p class="mut" style="margin:4px 0">Related treatment: ${esc(rel.name)} (${esc(rel.status)})</p>`:""}${c.charge?`<p class="mut" style="margin:4px 0">Consultancy charge: ${money(c.charge)} · Paid: ${money(cNetPaid(c))} · Balance: ${money(cDue(c))}</p>`:""}</div>`;
+}
+function consultHistoryHTML(cs,ts){
+ if(!cs.length) return '<div class="box empty">No consultations yet.</div>';
+ const initials=cs.filter(c=>consType(c)==="Initial").slice().sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+ const initialIds=new Set(initials.map(c=>c.id));
+ const orphans=cs.filter(c=>consType(c)!=="Initial"&&!initialIds.has(c.parentId));
+ return initials.map(c=>{const kids=consChildren(c.id).filter(k=>cs.includes(k));
+  return consultCardHTML(c,ts)+`<details ${kids.length?"open":""} style="margin:-2px 0 12px 12px"><summary><b>Follow-up consultancies (${kids.length})</b></summary>${kids.map(k=>consultCardHTML(k,ts,true)).join("")||'<p class="mut" style="margin:6px 0 6px 22px">No follow-up consultancies yet. Use Add Follow-up Consultancy when the patient returns.</p>'}</details>`;}).join("")
+  +(orphans.length?`<h3>Follow-up consultancies whose parent is not in this list</h3>`+orphans.map(c=>consultCardHTML(c,ts,true)).join(""):"");
+}
 function treatmentCard(t){
  const p=pat(t.pid);
  const focused=(state.focusTx||[]).includes(t.id);
@@ -400,16 +476,33 @@ function treatmentCard(t){
 </script>
 <script>
 Object.assign(VIEWS,{
-consultations(){return `<div class="hrow"><div><h1>Consultations</h1><p class="sub">One consultation can link zero, one or many treatments. Consultations stay in patient history.</p></div><button class="btn p noprint" onclick="consultModal()">+ New consultation</button></div>`+tbl(["Date","Patient","Doctor","Patient complaints","Doctor suggested","Treatments"],latest(S.consultations).map(c=>`<tr class="clk" onclick="go('profile','${c.pid}')"><td>${dIN(c.d)}</td><td><b>${esc(pat(c.pid).name)}</b><br><small class="mut">${c.pid}</small></td><td>${esc(docName(c.doctor))}</td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td><td>${S.treatments.filter(t=>t.cid===c.id).length}</td></tr>`))},
+consultations(){return `<div class="hrow"><div><h1>Consultations</h1><p class="sub">Initial consultancies can have many follow-up consultancies under them. Consultancy charges are tracked on the consultation itself, never as a treatment.</p></div><button class="btn p noprint" onclick="consultModal()">+ New consultation</button></div>`+tbl(["Date","Patient","Type / Parent","Doctor","Patient complaints","Doctor suggested","Treatments / Related","Consultancy charge","Paid","Balance","Action"],latest(S.consultations).map(c=>`<tr class="clk" onclick="go('profile','${c.pid}')"><td>${dIN(c.d)}</td><td><b>${esc(pat(c.pid).name)}</b><br><small class="mut">${c.pid}</small></td><td>${tag(consType(c),consType(c)==="Initial"?"info":"ok")}${c.parentId?`<br><small class="mut">Parent ${esc(c.parentId)}</small>`:""}</td><td>${esc(docName(c.doctor))}</td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td><td>${S.treatments.filter(t=>t.cid===c.id).length}${c.relTid&&trt(c.relTid)?`<br><small class="mut">Related: ${esc(trt(c.relTid).name)}</small>`:""}</td><td>${c.charge?money(c.charge):"—"}</td><td>${c.charge?money(cNetPaid(c)):"—"}</td><td class="${cDue(c)>0?"neg":""}">${c.charge?money(cDue(c)):"—"}</td><td class="noprint">${consType(c)==="Initial"?`<button class="btn sm" onclick="event.stopPropagation();followupConsultModal('${c.id}')">+ Follow-up</button>`:""}</td></tr>`))},
+queue(){
+ let all=qToday().slice().sort(qSort);
+ if(state.role==="doctor") all=all.filter(q=>q.doctor===currDocId());
+ const statsAll=qToday();
+ let list=all;
+ if(state.qfilter==="Skipped/Cancelled") list=list.filter(q=>["Skipped","Cancelled"].includes(q.status));
+ else if(state.qfilter!=="all") list=list.filter(q=>q.status===state.qfilter);
+ if(state.qDocFilter==="unassigned") list=list.filter(q=>!q.doctor);
+ else if(state.qDocFilter!=="all") list=list.filter(q=>q.doctor===state.qDocFilter);
+ const filters=[["all","All patients"],["Waiting","Waiting"],["Called","Called"],["In Consultation","In Consultation"],["On Hold","On Hold"],["Completed","Completed"],["Skipped/Cancelled","Skipped / Cancelled"]];
+ const hist=(S.queueHistory||[]).filter(h=>h.qdate===today()&&h.branch===qBranch()).slice().reverse().slice(0,10);
+ return `<div class="hrow"><div><h1>Patient Queue</h1><p class="sub">Today · ${esc(branchName(qBranch()))} · One common queue. Emergency first, then arrival order. This page refreshes itself every minute.</p></div><div class="noprint">${state.role!=="doctor"&&qPerm("call")?`<label class="mut">Send for doctor <select onchange="state.qSendDoc=this.value;render()"><option value="">All doctors (common queue)</option>${S.doctors.map(d=>`<option value="${d.id}" ${state.qSendDoc===d.id?"selected":""}>${esc(d.name)}</option>`).join("")}</select></label> <button class="btn" onclick="qSendNext()">Send Next</button> `:""}${qPerm("add")?`<button class="btn p" onclick="queueModal()">+ Add to Queue</button>`:""}</div></div>
+ <div class="cards">${card("Total patients waiting",statsAll.filter(q=>q.status==="Waiting").length,"Waiting status only")}${card("Currently in consultation",statsAll.filter(q=>q.status==="In Consultation").length,"")}${card("Completed today",statsAll.filter(q=>q.status==="Completed").length,"")}${card("Emergency patients",statsAll.filter(q=>q.priority==="Emergency"&&Q_ACTIVE.includes(q.status)).length,"Active emergency entries")}${card("Average waiting time",qAvgWait(),"Arrival to consultation start, started today")}</div>
+ <div class="filters noprint">${filters.map(([k,l])=>`<button class="btn sm ${state.qfilter===k?"p":""}" onclick="state.qfilter='${k}';render()">${l}</button>`).join("")}<label class="mut">Doctor <select onchange="state.qDocFilter=this.value;render()"><option value="all" ${state.qDocFilter==="all"?"selected":""}>All doctors</option><option value="unassigned" ${state.qDocFilter==="unassigned"?"selected":""}>Unassigned (common queue)</option>${S.doctors.map(d=>`<option value="${d.id}" ${state.qDocFilter===d.id?"selected":""}>${esc(d.name)}</option>`).join("")}</select></label></div>
+ ${tbl(["Queue #","Patient","Contact","Visit type","Selected treatment","Assigned doctor","Priority","Arrival","Waiting","Status","Actions"],list.map(q=>{const p=pat(q.pid);const tr=q.tid?trt(q.tid):null;return `<tr ${q.priority==="Emergency"&&Q_ACTIVE.includes(q.status)?'style="background:var(--badBg)"':""}><td><b>Q${q.qnum}</b></td><td><b style="cursor:pointer" onclick="go('profile','${q.pid}')">${esc(p.name)}</b><br><small class="mut">${q.pid}</small></td><td>${esc(p.phone||"—")}</td><td>${esc(q.visitType)}</td><td>${tr?esc(tr.name):"—"}</td><td>${q.doctor?esc(docName(q.doctor)):"<span class='mut'>Unassigned</span>"}</td><td>${q.priority==="Emergency"?tag("EMERGENCY","bad"):tag("Normal","")}${q.priority==="Emergency"&&q.emergencyBy?`<br><small class="mut">by ${esc(q.emergencyBy)} · ${qTime(q.emergencyAt)}</small>`:""}</td><td>${qTime(q.arrivedAt)}</td><td>${qWaitTxt(q)}</td><td>${statusTag(q.status)}${q.consultId?`<br><small class="mut">Consultancy ${esc(q.consultId)}</small>`:""}</td><td class="noprint">${qActionsHTML(q)}</td></tr>`}),state.role==="doctor"?"No patients assigned to you in today's queue.":"No patients in today's queue for this filter. Use Add to Queue to add the first patient.")}
+ <div class="box"><h3>Queue history (today, latest changes)</h3>${hist.map(h=>`<p style="margin:6px 0"><b>${esc(h.qid)}</b> — ${esc(h.prevStatus||"New")} → ${esc(h.newStatus)} · Position ${h.prevPos??"—"} → ${h.newPos??"—"} · Priority ${esc(h.prevPriority||"—")} → ${esc(h.newPriority||"—")}<br><small class="mut">${esc(h.by)} · ${qTime(h.at)}${h.reason?" · "+esc(h.reason):""}</small></p>`).join("")||'<p class="mut">No queue changes recorded today yet.</p>'}</div>`;
+},
 treatments(){const sts=["All","Planned","Ongoing","On Hold","Completed","Cancelled"];const f=state.arg||"All";const list=latest(S.treatments.filter(t=>f==="All"||t.status===f));
  return `<div class="hrow"><div><h1>Treatments</h1><p class="sub">Multiple treatments per patient can be ongoing at once. Completing a treatment does not require zero balance.</p></div><button class="btn p noprint" onclick="treatmentModal()">+ Add treatment</button></div><div class="filters noprint">${sts.map(s=>`<button class="btn sm ${f===s?"p":""}" onclick="go('treatments','${s}')">${s}</button>`).join("")}</div>`+tbl(["Patient","Treatment","Status","Sessions","Agreed","Net collected","Outstanding"],treatRows(list),"No treatments in this status.")},
 prescriptions(){return `<div class="hrow"><div><h1>Prescriptions</h1><p class="sub">Tablet quantity = selected time slots × days. Tubes/syrups use size only (Small / Medium / Large).</p></div><button class="btn p noprint" onclick="newRxModal()">+ New prescription</button></div>`+tbl(["Date","Patient","Treatment","Doctor","Medicines","Preview"],latest(S.prescriptions).map(r=>`<tr><td>${dIN(r.d)}</td><td><b>${esc(pat(r.pid).name)}</b></td><td>${r.tid?esc((trt(r.tid)||{}).name||"—"):(r.cid?"Consultancy":"—")}</td><td>${esc(docName(r.doctor))}</td><td>${r.rows.map(x=>esc(x.med)+(x.t==="Tablet"?" ×"+(((+x.m||0)+(+x.a||0)+(+x.n||0))*(+x.days||0)):" ("+x.sz+")")).join("<br>")}</td><td><button class="btn sm" onclick="openRx('${r.id}')">EN / हिं / ગુજ</button></td></tr>`),"No prescriptions yet.")},
 followups(){const list=latest(S.followups);
- return `<div class="hrow"><div><h1>Follow-ups</h1><p class="sub">Patient-level and treatment-level. Interval must be a positive number; date is calculated for you.</p></div><button class="btn p noprint" onclick="followupModal()">+ Schedule follow-up</button></div>`+tbl(["Due date","Status","Patient","Type","Notes","Created by","Actions"],list.map(f=>`<tr><td>${dIN(f.d)}</td><td>${fuTag(f)}</td><td><b class="clk" style="cursor:pointer" onclick="go('profile','${f.pid}')">${esc(pat(f.pid).name)}</b></td><td>${f.kind}${f.tid?`<br><small class="mut">${esc((trt(f.tid)||{}).name||"")}</small>`:""}</td><td>${esc(f.notes)}</td><td>${esc(f.by)}</td><td class="noprint">${f.status==="Due"?`<button class="btn sm" onclick="fuAct('${f.id}','Completed')">Complete</button> <button class="btn sm" onclick="fuAct('${f.id}','Rescheduled')">Reschedule</button> <button class="btn sm danger" onclick="fuAct('${f.id}','Cancelled')">Cancel</button>`:""}</td></tr>`))},
+ return `<div class="hrow"><div><h1>Follow-ups</h1><p class="sub">Patient-level and treatment-level. Interval must be a positive number; date is calculated for you.</p></div><button class="btn p noprint" onclick="followupModal()">+ Schedule follow-up</button></div>`+tbl(["Due date","Status","Patient","Type","Notes","Created by","Actions"],list.map(f=>`<tr><td>${dIN(f.d)}</td><td>${fuTag(f)}</td><td><b class="clk" style="cursor:pointer" onclick="go('profile','${f.pid}')">${esc(pat(f.pid).name)}</b></td><td>${f.kind}${f.tid?`<br><small class="mut">${esc((trt(f.tid)||{}).name||"")}</small>`:""}</td><td>${esc(f.notes)}</td><td>${esc(f.by)}</td><td class="noprint">${f.status==="Due"?`<button class="btn sm p" onclick="fuReturn('${f.id}')">Patient returned</button> <button class="btn sm" onclick="fuAct('${f.id}','Rescheduled')">Reschedule</button> <button class="btn sm danger" onclick="fuCancel('${f.id}')">Cancel</button>`:""}</td></tr>`))},
 payments(){
  return `<div class="hrow"><div><h1>Payments & Refunds</h1><p class="sub">Append-only ledger — entries are never edited or deleted. A refund is a new entry linked to its original payment. One payment can be split across several treatments (proposed allocation, O-07).</p></div><div class="noprint"><button class="btn" onclick="refundModal()">Record refund</button> <button class="btn p" onclick="paymentModal()">+ Record payment</button></div></div>${dateFilter()}
  <div class="cards">${card("Gross collected",money(sumLedger("payment")),"Payment date basis")}${card("Refunds",money(sumLedger("refund")),"Shown separately, never netted silently")}${card("Net collections",money(sumLedger("payment")-sumLedger("refund")),"Payments − refunds")}${card("Discounts / waivers",money(sumLedger("discount")),"Distinct from price changes")}${card("Outstanding (all time)",money(S.treatments.reduce((a,t)=>a+tDue(t),0)),"After allocations & write-offs")}</div>`
- +tbl(["Date","Receipt / Refund ID","Patient","Type","Method / Ref","Allocated to","Amount","Recorded by"],latest(S.ledger).map(l=>`<tr><td>${dIN(l.d)}</td><td>${l.id}${l.linkedTo?`<br><small class="mut">↳ linked to ${l.linkedTo}</small>`:""}</td><td><b style="cursor:pointer" onclick="go('profile','${l.pid}')">${esc(pat(l.pid).name)}</b></td><td>${tag(l.type,l.type==="refund"?"bad":l.type==="payment"?"ok":"warn")}</td><td>${esc(l.method||"—")}${l.ref?`<br><small class="mut">${esc(l.ref)}</small>`:""}</td><td>${l.alloc.map(a=>`${esc((trt(a.tid)||{}).name||a.tid)} (${money(a.amt)})`).join("<br>")}<br><small class="mut">${esc(l.note||"")}</small></td><td class="${l.type==="refund"?"neg":""}">${l.type==="refund"?"−":""}${money(l.alloc.reduce((a,x)=>a+ +x.amt,0))}</td><td>${esc(l.by)}</td></tr>`))
+ +tbl(["Date","Receipt / Refund ID","Patient","Type","Method / Ref","Allocated to","Amount","Recorded by"],latest(S.ledger).map(l=>`<tr><td>${dIN(l.d)}</td><td>${l.id}${l.linkedTo?`<br><small class="mut">↳ linked to ${l.linkedTo}</small>`:""}</td><td><b style="cursor:pointer" onclick="go('profile','${l.pid}')">${esc(pat(l.pid).name)}</b></td><td>${tag(l.type,l.type==="refund"?"bad":l.type==="payment"?"ok":"warn")}</td><td>${esc(l.method||"—")}${l.ref?`<br><small class="mut">${esc(l.ref)}</small>`:""}</td><td>${l.alloc.map(a=>`${allocLabel(a)} (${money(a.amt)})`).join("<br>")}<br><small class="mut">${esc(l.note||"")}</small></td><td class="${l.type==="refund"?"neg":""}">${l.type==="refund"?"−":""}${money(l.alloc.reduce((a,x)=>a+ +x.amt,0))}</td><td>${esc(l.by)}</td></tr>`))
  +`<p class="hint">Receipt printing: use a patient profile → Payments tab, then browser Print. GST/tax invoice rules are an open decision (O-12) — no tax invoice is claimed here.</p>`},
 reports(){
  const rows=twReport(); const tot=rows.reduce((a,[,r])=>({c:a.c+r.c,val:a.val+r.val,disc:a.disc+r.disc,net:a.net+r.net,due:a.due+r.due}),{c:0,val:0,disc:0,net:0,due:0});
@@ -438,10 +531,11 @@ masters(){
  <h2>Medicine Master</h2>${tbl(["Medicine","Type","Status","Action"],latest(S.medicineMaster.map((m,i)=>({...m,_orig:i}))).map(m=>`<tr><td><b>${esc(m.n)}</b></td><td>${tag(m.t,"info")}</td><td>${m.on?tag("Active","ok"):tag("Inactive","bad")}</td><td><button class="btn sm" onclick="toggleMed(${m._orig})">${m.on?"Deactivate":"Activate"}</button></td></tr>`))}`;
 },
 team(){
- const perms=[["Patient registration","Optional","Yes","Yes","Configurable"],["Patient profile & history","Yes","Configurable","Yes","Aggregate only"],["Consultation & treatments","Yes","View only","Yes","Aggregate only"],["Prescriptions","Yes","View/print if allowed","Yes","No"],["Payment collection","Configurable","Yes","Yes","Aggregate"],["Refund / discount / write-off","Configurable","Configurable","Yes — approver","Policy"],["Inventory & containers","Configurable","Configurable","Yes","Branch aggregate"],["Masters & settings","Limited","No","Yes","Franchise templates"],["Users & roles","No","No","Clinic scope","Franchise scope"],["Reports & export","Clinical/financial","Operational","Clinic-wide","Consolidated"]];
+ const perms=[["Patient registration","Optional","Yes","Yes","Configurable"],["Patient profile & history","Yes","Configurable","Yes","Aggregate only"],["Consultation & treatments","Yes","View only","Yes","Aggregate only"],["Prescriptions","Yes","View/print if allowed","Yes","No"],["Patient queue","Own assigned only","Configurable (switches below)","Yes","No"],["Payment collection","Configurable","Yes","Yes","Aggregate"],["Refund / discount / write-off","Configurable","Configurable","Yes — approver","Policy"],["Inventory & containers","Configurable","Configurable","Yes","Branch aggregate"],["Masters & settings","Limited","No","Yes","Franchise templates"],["Users & roles","No","No","Clinic scope","Franchise scope"],["Reports & export","Clinical/financial","Operational","Clinic-wide","Consolidated"]];
  return `<div class="hrow"><div><h1>Team & Access</h1><p class="sub">Permissions are assigned to roles and scoped by organization → franchisee → clinic/branch. Enforced in API as well as UI in production.</p></div><button class="btn p noprint" onclick="inviteModal()">+ Invite user</button></div>
  ${tbl(["User","Role","Branch scope","Status"],latest(S.team).map(u=>`<tr><td><b>${esc(u.n)}</b></td><td>${tag(u.r,u.r==="Doctor"?"info":u.r.includes("Admin")?"warn":"")}</td><td>${esc(u.b)}</td><td>${u.on?tag("Active","ok"):tag("Inactive","bad")}</td></tr>`))}
  <h2>Permission matrix (starting proposal — configurable)</h2><div class="tblwrap perm"><table><thead><tr><th>Screen / operation</th><th>Doctor</th><th>Receptionist</th><th>Clinic Admin</th><th>Franchise Admin</th></tr></thead><tbody>${perms.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+ <div class="box"><h3>Receptionist queue permissions</h3><p class="mut">Switch off an action to hide it for the Receptionist role. Doctors act only on patients assigned to them (Dr. Meera Shah in this preview). Clinic Admin can do all queue actions.</p>${[["add","Add patient to queue"],["assign","Assign or change doctor"],["call","Call patient / Send Next / Start consultation"],["emergency","Mark or remove emergency"],["reorder","Reorder queue (Up / Down)"],["status","Change queue status (Hold, Skip, Recall, Complete)"],["cancel","Cancel queue entry"]].map(([k,l])=>`<div class="setrow"><span>${l}</span><label class="switch"><input type="checkbox" ${(S.settings.queuePerms||{})[k]?"checked":""} onchange="S.settings.queuePerms['${k}']=this.checked;save();toast('Queue permission saved');render()"><i></i></label></div>`).join("")}</div>
  <div class="box"><h3>Receptionist visibility</h3><div class="setrow"><span>Receptionist can see treatment costs & outstanding balances</span><label class="switch"><input type="checkbox" ${S.settings.recCost?"checked":""} onchange="S.settings.recCost=this.checked;save();toast('Saved — switch role to Receptionist to preview');render()"><i></i></label></div><div class="setrow"><span>Receptionist can view clinical notes (view-only)</span><label class="switch"><input type="checkbox" ${S.settings.recClinical?"checked":""} onchange="S.settings.recClinical=this.checked;save();render()"><i></i></label></div></div>`;
 },
 settings(){
@@ -486,10 +580,11 @@ function registerPatient(){
  openModal("Register Patient",[
   ["name","Patient name","text",'required autocomplete="name"',true],["phone","Phone number","tel",'required pattern="[0-9+ ]{10,15}"',true],
   ["same","Same as phone number (WhatsApp)","check",""],["wa","WhatsApp number (optional)","tel",'inputmode="tel"'],
-  ["email","Email","email","required",true],["city","City","text","required",true],["addr","Address (optional)","area",""],
+  ["email","Email (optional)","email",""],["city","City","text","required",true],["addr","Address (optional)","area",""],
   ["photo","Patient photograph — camera or upload","file","capture"]],
  d=>{
-  if(!d.name.trim()||!d.phone.trim()||!d.email.includes("@")||!d.city.trim()) return "Please fill name, a valid phone, email and city.";
+  if(!d.name.trim()||!d.phone.trim()||!d.city.trim()) return "Please fill name, a valid phone and city.";
+  if(d.email.trim()&&!d.email.includes("@")) return "Email looks invalid — check it, or leave it blank.";
   const id="P-"+(1001+S.patients.length);
   S.patients.push({id,name:d.name.trim(),phone:d.phone.trim(),wa:d.same?d.phone.trim():(d.wa||"").trim(),email:d.email.trim(),city:d.city.trim(),addr:d.addr||"",branch:state.branch==="ALL"?"BR1":state.branch,reg:today(),photo:photoData});
   audit("Patient registered",id+" "+d.name); toast("Patient registered: "+id); state.ptab="overview"; setTimeout(()=>go("profile",id),50); return null;
@@ -539,15 +634,13 @@ function consultModal(pid){
   if(d.addTx==="no"){
    const charge=+d.charge||0, paidAmt=+d.cpaid||0;
    if(paidAmt>charge) return "Amount paid cannot be more than the consultancy charges.";
-   S.consultations.push({id:cid,pid:d.pid,d:today(),doctor:d.doctor,complaint:d.complaint,suggestion:d.suggestion});
-   const nt={id:uid("T"),pid:d.pid,cid,name:"Consultation",doctor:d.doctor,branch:pat(d.pid).branch,status:"Completed",start:today(),price:charge,priceHist:[{d:today(),old:0,neu:charge,reason:"Consultancy charges",by:actorName()}],sessions:[{d:today(),work:"Consultation only — no treatment required.",doctor:d.doctor,outcome:"last",amt:paidAmt,method:paidAmt>0?d.cmethod:""}]};
-   S.treatments.push(nt); addedIds.push(nt.id);
-   if(paidAmt>0) S.ledger.push({id:uid("RCPT"),pid:d.pid,d:today(),type:"payment",method:d.cmethod,ref:"",by:actorName(),note:"Consultancy charges payment",alloc:[{tid:nt.id,amt:paidAmt}]});
-   const cRxRows=consultRx.filter(r=>r.med.trim()); if(cRxRows.length) S.prescriptions.push({id:uid("RX"),pid:d.pid,tid:nt.id,cid,sidx:0,d:today(),doctor:d.doctor,rows:cRxRows.map(r=>({...r,med:r.med.trim()}))});
-   audit("Consultation created (no treatment)",cid+" for "+pat(d.pid).name+" · charges "+inr(charge)); toast(charge-paidAmt>0?`Consultation saved. Outstanding ${inr(charge-paidAmt)}`:"Consultation saved. Charges settled");
-   state.focusTx=addedIds; state.ptab=d.goTx?"treatments":"consultations"; setTimeout(()=>go("profile",d.pid),50); return null;
+   S.consultations.push({id:cid,pid:d.pid,d:today(),doctor:d.doctor,complaint:d.complaint,suggestion:d.suggestion,charge,paid:paidAmt,method:paidAmt>0?d.cmethod:"",type:"Initial",parentId:null,branch:pat(d.pid).branch,relTid:"",createdBy:actorName(),createdAt:today()}); linkQueueConsult(d.pid,cid);
+   if(paidAmt>0) S.ledger.push({id:uid("RCPT"),pid:d.pid,d:today(),type:"payment",method:d.cmethod,ref:"",by:actorName(),note:"Consultancy charges payment",alloc:[{cid,amt:paidAmt}]});
+   const cRxRows=consultRx.filter(r=>r.med.trim()); if(cRxRows.length) S.prescriptions.push({id:uid("RX"),pid:d.pid,cid,d:today(),doctor:d.doctor,rows:cRxRows.map(r=>({...r,med:r.med.trim()}))});
+   audit("Consultation created (no treatment)",cid+" for "+pat(d.pid).name+" · charges "+inr(charge)); toast(charge-paidAmt>0?`Consultation saved. Consultancy outstanding ${inr(charge-paidAmt)}`:"Consultation saved. Charges settled");
+   state.focusTx=[]; state.ptab="consultations"; setTimeout(()=>go("profile",d.pid),50); return null;
   }
-  S.consultations.push({id:cid,pid:d.pid,d:today(),doctor:d.doctor,complaint:d.complaint,suggestion:d.suggestion});
+  S.consultations.push({id:cid,pid:d.pid,d:today(),doctor:d.doctor,complaint:d.complaint,suggestion:d.suggestion,type:"Initial",parentId:null,branch:pat(d.pid).branch,relTid:"",createdBy:actorName(),createdAt:today()}); linkQueueConsult(d.pid,cid);
   picks.forEach(pk=>{
    const nt={id:uid("T"),pid:d.pid,cid,name:pk.name,doctor:d.doctor,branch:pat(d.pid).branch,status:pk.start==="yes"?"Ongoing":"Planned",start:pk.start==="yes"?today():"",price:+pk.price||0,priceHist:[{d:today(),old:0,neu:+pk.price||0,reason:"Initial agreed amount",by:actorName()}],sessions:pk.start==="yes"&&pk.work.trim()?[{d:today(),work:pk.work.trim(),doctor:d.doctor,outcome:pk.outcome||"followup",amt:+pk.amt||0,method:+pk.amt>0?pk.method:""}]:[]};
    S.treatments.push(nt); addedIds.push(nt.id);
@@ -608,20 +701,106 @@ function consultModal(pid){
   renderPicks(); renderCombined(); setMode();
  });
 }
+function followupConsultModal(parentId){
+ const parent=S.consultations.find(c=>c.id===parentId);
+ if(!parent) return toast("Parent consultancy not found.");
+ if(consType(parent)!=="Initial") return toast("Only an Initial consultancy can be a parent. Pick the Initial consultancy for this patient.");
+ const p=pat(parent.pid); if(!p||!p.id) return toast("Patient not found for this consultancy.");
+ const initials=consInitials(p.id).filter(c=>consBranch(c)===(p.branch||consBranch(parent)));
+ if(!initials.length) return toast("No Initial consultancy for this patient in this clinic/branch.");
+ const relTreats=S.treatments.filter(t=>t.pid===p.id&&t.status!=="Cancelled");
+ openModal("Add Follow-up Consultancy — "+p.name,[
+  ["pinfo","Patient details (from the patient record — no new patient is created)","area","readonly rows=\"3\""],
+  ["parentId","Parent consultancy (Initial only, same patient and clinic/branch)","select",initials.map(c=>[c.id,c.id+" · "+dIN(c.d)+" · "+c.complaint.slice(0,50)]),true],
+  ["visit","Visit date","date",`value="${today()}" required`,true],
+  ["doctor","Doctor","select",S.doctors.map(d=>[d.id,d.name]),true],
+  ["complaint","Patient complaints (this follow-up visit)","area","required",true],
+  ["suggestion","Doctor suggestions (this follow-up visit)","area","required",true],
+  ["relTid","Related treatment (optional — no new treatment is created)","select",[["","— None —"]].concat(relTreats.map(t=>[t.id,t.name+" · "+t.status]))]],
+ d=>{
+  if(!d.visit) return "Visit date is required.";
+  if(!d.complaint.trim()||!d.suggestion.trim()) return "Patient complaints and doctor suggestions are required.";
+  const par=S.consultations.find(c=>c.id===d.parentId);
+  if(!par) return "Parent consultancy is required.";
+  if(consType(par)!=="Initial") return "Parent must be an Initial consultancy. A follow-up cannot become a parent.";
+  if(par.pid!==p.id) return "Parent consultancy belongs to another patient. Pick a parent for "+p.name+".";
+  if(consBranch(par)!==(p.branch||"")) return "Parent consultancy belongs to another clinic/branch. Pick a parent from "+branchName(p.branch)+".";
+  if(d.relTid){ const rt=trt(d.relTid); if(!rt||rt.pid!==p.id) return "Related treatment does not belong to this patient. Pick one of this patient's treatments, or None."; }
+  const id=uid("C");
+  S.consultations.push({id,pid:p.id,d:d.visit,doctor:d.doctor,complaint:d.complaint.trim(),suggestion:d.suggestion.trim(),type:"Follow-up",parentId:par.id,branch:p.branch,relTid:d.relTid||"",createdBy:actorName(),createdAt:today()}); linkQueueConsult(p.id,id);
+  audit("Follow-up consultancy created",id+" under "+par.id+" for "+p.name); toast("Follow-up consultancy saved under "+par.id);
+  state.ptab="consultations"; setTimeout(()=>go("profile",p.id),50); return null;
+ },true,form=>{
+  fel(form,"pinfo").value=`${p.name} · ${p.id}\nPhone: ${p.phone}${p.wa?" · WhatsApp: "+p.wa:""}\nClinic/branch: ${branchName(p.branch)}`;
+  fel(form,"parentId").value=parent.id;
+  fel(form,"doctor").value=parent.doctor||fel(form,"doctor").value;
+ });}
 function treatmentModal(pid){
+ const rxRows=[];
+ const newRxRow=()=>({med:"",t:"Tablet",m:1,a:0,n:1,days:5,sz:"Medium",instr:"",food:"after"});
+ const rxQty=r=>r.t==="Tablet"?(((+r.m||0)+(+r.a||0)+(+r.n||0))*(+r.days||0)):0;
+ const rxRowHTML=(j,r)=>`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;border-top:1px dashed var(--line);padding-top:6px;margin-top:6px">
+  <label class="hint">Medicine<br><input list="medlistModal" value="${esc(r.med)}" data-rx="t" data-i="0" data-j="${j}" data-f="med" placeholder="Search medicine…" style="min-width:150px"></label>
+  <label class="hint">Type<br><select data-rx="t" data-i="0" data-j="${j}" data-f="t">${["Tablet","Tube","Syrup"].map(t=>`<option ${r.t===t?"selected":""}>${t}</option>`).join("")}</select></label>
+  ${r.t==="Tablet"?`<label class="chk"><input type="checkbox" ${r.m?"checked":""} data-rx="t" data-i="0" data-j="${j}" data-f="m"> Morning</label><label class="chk"><input type="checkbox" ${r.a?"checked":""} data-rx="t" data-i="0" data-j="${j}" data-f="a"> Afternoon</label><label class="chk"><input type="checkbox" ${r.n?"checked":""} data-rx="t" data-i="0" data-j="${j}" data-f="n"> Night</label><label class="hint">Days<br><input type="number" min="1" value="${r.days}" data-rx="t" data-i="0" data-j="${j}" data-f="days" style="width:64px"></label><span class="tag info">Qty ${rxQty(r)}</span>`
+  :`<label class="hint">Size<br><select data-rx="t" data-i="0" data-j="${j}" data-f="sz">${["Small","Medium","Large"].map(s=>`<option ${r.sz===s?"selected":""}>${s}</option>`).join("")}</select></label>`}
+  <label class="chk"><input type="radio" name="tfood_0_${j}" ${r.food==="before"?"checked":""} data-rx="t" data-i="0" data-j="${j}" data-f="food" data-v="before"> Before eating</label>
+  <label class="chk"><input type="radio" name="tfood_0_${j}" ${r.food!=="before"?"checked":""} data-rx="t" data-i="0" data-j="${j}" data-f="food" data-v="after"> After eating</label>
+  <label class="hint">Instructions<br><input value="${esc(r.instr)}" data-rx="t" data-i="0" data-j="${j}" data-f="instr" placeholder="Optional note"></label>
+  <button type="button" class="btn sm danger" data-rxrm="t" data-i="0" data-j="${j}">Remove</button></div>`;
+ const wireRx=(root,rerender)=>{
+  root.querySelectorAll("[data-rx]").forEach(el=>{ const upd=()=>{ const r=rxRows[+el.dataset.j]; if(!r) return; const f=el.dataset.f;
+     if(f==="food") r.food=el.dataset.v; else if(["m","a","n"].includes(f)) r[f]=el.checked?1:0; else if(f==="days") r[f]=+el.value; else r[f]=el.value;
+     if(f==="t") rerender(); };
+   el.addEventListener("input",upd); el.addEventListener("change",upd); });
+  root.querySelectorAll("[data-rxrm]").forEach(b=>b.addEventListener("click",()=>{ rxRows.splice(+b.dataset.j,1); rerender(); }));
+  root.querySelectorAll("[data-rxadd]").forEach(b=>b.addEventListener("click",()=>{ rxRows.push(newRxRow()); rerender(); }));
+ };
  openModal("Add Treatment",[
   ["pid","Patient","select",S.patients.map(p=>[p.id,p.name+" · "+p.id]),true],
   ["cid","Linked consultation","select",S.consultations.map(c=>[c.id,pat(c.pid).name+" · "+dIN(c.d)+" · "+c.complaint.slice(0,40)])],
   ["name","Treatment (searchable master)","select",S.treatmentMaster.filter(m=>m.on).map(m=>[m.n,m.n+" — "+inr(m.price)])],
-  ["price","Agreed treatment amount (₹)","number",'min="0" required',true],["startToday","Started today?","select",[["no","No — planned"],["yes","Yes — starts today"]]],
-  ["todayWork","Today's treatment details (if started today)","area",""],["doctor","Treating doctor","select",S.doctors.map(d=>[d.id,d.name])]],
+  ["price","Agreed treatment amount (₹)","number",'min="0" required',true],["startToday","Started today?","select",[["yes","Yes — starts today"],["no","No — planned"]]],
+  ["todayWork","What was done today (first session)","area",""],
+  ["samt","Amount collected for this session (₹)","number",'min="0" value="0"'],["smethod","Payment method","select",["Cash","UPI","Card","Bank Transfer"]],["sref","Transaction / reference no.","text",""],
+  ["outcome","Is this the last session?","select",[["followup","No — follow-up required"],["last","Yes — last session"]]],
+  ["remain","Remaining amount after this payment should be","select",[["keep","Keep as outstanding"],["writeoff","Add as write-off"],["discount","Add as discount"]]],
+  ["funum","Follow-up after (number)","number",'min="1" value="7"'],["fuunit","Follow-up unit","select",["Days","Months","Years"]],
+  ["fudate","Patient should return on","text","readonly"],
+  ["doctor","Treating doctor","select",S.doctors.map(d=>[d.id,d.name])]],
  d=>{ const price=+d.price; if(!(price>=0)) return "Enter a valid agreed amount.";
-  const id=uid("T"); S.treatments.push({id,pid:d.pid,cid:d.cid,name:d.name,doctor:d.doctor,branch:pat(d.pid).branch,status:d.startToday==="yes"?"Ongoing":"Planned",start:d.startToday==="yes"?today():"",price,priceHist:[{d:today(),old:0,neu:price,reason:"Initial agreed amount",by:actorName()}],sessions:d.startToday==="yes"&&d.todayWork.trim()?[{d:today(),work:d.todayWork.trim(),doctor:d.doctor}]:[]});
-  audit("Treatment added",id+" "+d.name+" for "+pat(d.pid).name); toast("Treatment added"); state.ptab="treatments"; state.focusTx=[id]; setTimeout(()=>go("profile",d.pid),50); return null;
- },true,form=>{const nameSel=fel(form,"name"),priceInp=fel(form,"price"); if(pid){fel(form,"pid").value=pid; const c=S.consultations.filter(x=>x.pid===pid).pop(); if(c) fel(form,"cid").value=c.id} nameSel.addEventListener("change",()=>{const m=S.treatmentMaster.find(x=>x.n===nameSel.value); if(m) priceInp.value=m.price}); nameSel.dispatchEvent(new Event("change"))});
+  const starting=d.startToday==="yes", amt=+d.samt||0;
+  if(starting&&!d.todayWork.trim()) return "Note down what was done today, or set Started today to No.";
+  if(starting&&amt<0) return "Session amount cannot be negative.";
+  if(starting&&amt>price) return "Session amount "+inr(amt)+" cannot be more than the agreed amount "+inr(price)+".";
+  if(starting&&d.outcome!=="last"&&!(+d.funum>0)) return "Follow-up interval must be greater than zero.";
+  const id=uid("T");
+  const nt={id,pid:d.pid,cid:d.cid,name:d.name,doctor:d.doctor,branch:pat(d.pid).branch,status:starting?(d.outcome==="last"?"Completed":"Ongoing"):"Planned",start:starting?today():"",price,priceHist:[{d:today(),old:0,neu:price,reason:"Initial agreed amount",by:actorName()}],sessions:starting?[{d:today(),work:d.todayWork.trim(),doctor:d.doctor,outcome:d.outcome,amt,method:amt>0?d.smethod:""}]:[]};
+  S.treatments.push(nt);
+  if(starting&&amt>0){ const rid=uid("RCPT"); S.ledger.push({id:rid,pid:d.pid,d:today(),type:"payment",method:d.smethod,ref:d.sref||"",by:actorName(),note:(d.outcome==="last"?"Final session payment · ":"First session payment · ")+d.name,alloc:[{tid:id,amt}]}); }
+  if(starting&&d.outcome==="last"){ const rem=tDue(nt); if(rem>0&&d.remain!=="keep"){ const kind=d.remain==="writeoff"?"writeoff":"discount"; S.ledger.push({id:uid(kind==="writeoff"?"WO":"DSC"),pid:d.pid,d:today(),type:kind,method:"",ref:"",by:actorName(),note:"Remaining balance on final first session — "+kind,alloc:[{tid:id,amt:rem}]}); } }
+  if(starting&&d.outcome!=="last"){ const fdt=followDateFrom(d.funum,d.fuunit); S.followups.push({id:uid("F"),pid:d.pid,tid:id,kind:"Treatment",d:fdt,status:"Due",notes:"Follow-up for "+d.name,by:actorName()}); }
+  const cleanRx=rxRows.filter(r=>r.med.trim()).map(r=>({...r,med:r.med.trim()}));
+  if(cleanRx.length){ const rec={id:uid("RX"),pid:d.pid,tid:id,d:today(),doctor:d.doctor,rows:cleanRx}; if(starting) rec.sidx=0; S.prescriptions.push(rec); }
+  audit("Treatment added",id+" "+d.name+" for "+pat(d.pid).name+(starting?" · started today":" · planned")+(starting&&amt>0?" · collected "+inr(amt):"")+(cleanRx.length?" · prescription "+cleanRx.length+" medicine(s)":"")); toast(starting?(d.outcome==="last"?(tDue(nt)>0?`Treatment added and completed with ${inr(tDue(nt))} outstanding`:"Treatment added and completed, fully settled"):"Treatment added — first session saved"):"Treatment added as planned"); state.ptab="treatments"; state.focusTx=[id]; setTimeout(()=>go("profile",d.pid),50); return null;
+ },true,form=>{const nameSel=fel(form,"name"),priceInp=fel(form,"price"); if(pid){fel(form,"pid").value=pid; const c=S.consultations.filter(x=>x.pid===pid).pop(); if(c) fel(form,"cid").value=c.id} nameSel.addEventListener("change",()=>{const m=S.treatmentMaster.find(x=>x.n===nameSel.value); if(m) priceInp.value=m.price}); nameSel.dispatchEvent(new Event("change"));
+  const rxHost=document.createElement("div");
+  rxHost.innerHTML=`<datalist id="medlistModal">${S.medicineMaster.filter(m=>m.on).map(m=>`<option value="${esc(m.n)}">`).join("")}</datalist><div style="margin-top:10px"><b style="font-size:12.5px">Prescription (optional)</b><p class="hint" style="margin:2px 0">If starting today, it is linked to session 1. If planned, it is linked to the treatment in general.</p><div id="treatRxList"></div></div>`;
+  fel(form,"doctor").closest("label").after(rxHost);
+  const renderRx=()=>{ rxHost.querySelector("#treatRxList").innerHTML=rxRows.map((r,j)=>rxRowHTML(j,r)).join("")+`<div style="margin-top:6px"><button type="button" class="btn sm" data-rxadd="t" data-i="0">+ Add medicine</button></div>`; wireRx(rxHost,renderRx); };
+  renderRx();
+  const grp=(n,show)=>{ const el=fel(form,n); if(el) el.closest("label").style.display=show?"":"none"; };
+  const updDate=()=>{ fel(form,"fudate").value=dIN(followDateFrom(fel(form,"funum").value||7,fel(form,"fuunit").value)); };
+  const toggle=()=>{ const starting=fel(form,"startToday").value==="yes"; const last=fel(form,"outcome").value==="last";
+   ["todayWork","samt","smethod","sref","outcome"].forEach(n=>grp(n,starting));
+   grp("remain",starting&&last); ["funum","fuunit","fudate"].forEach(n=>grp(n,starting&&!last)); if(starting&&!last) updDate(); };
+  fel(form,"startToday").addEventListener("change",toggle); fel(form,"outcome").addEventListener("change",toggle);
+  ["funum","fuunit"].forEach(n=>fel(form,n).addEventListener("input",updDate));
+  toggle();
+ });
 }
 function followDateFrom(num,unit){const base=new Date(); const n=+num; if(unit==="Days") base.setDate(base.getDate()+n); if(unit==="Months") base.setMonth(base.getMonth()+n); if(unit==="Years") base.setFullYear(base.getFullYear()+n); return base.toISOString().slice(0,10)}
-function sessionModal(tid){const t=trt(tid); if(!t) return;
+function sessionModal(tid,fuId){const t=trt(tid); if(!t) return;
  openModal("Add Treatment Session — "+t.name,[
   ["date","Session date","date",`value="${today()}"`,true],["work","What was done in this session","area","required",true],
   ["doctor","Doctor","select",S.doctors.map(d=>[d.id,d.name])],
@@ -637,6 +816,7 @@ function sessionModal(tid){const t=trt(tid); if(!t) return;
  d=>{ if(!d.work.trim()) return "Note down what was done in this session.";
   if(d.outcome==="followup" && !(+d.funum>0)) return "Follow-up interval must be greater than zero.";
   t.sessions.push({d:d.date,work:d.work.trim(),doctor:d.doctor,outcome:d.outcome,amt:+d.amt||0,method:+d.amt>0?d.method:""}); touch(t); markFocus(t.id); if(t.status==="Planned"){t.status="Ongoing";t.start=t.start||d.date}
+  if(fuId){const f=S.followups.find(x=>x.id===fuId); if(f&&f.status==="Due"){f.status="Completed"; touch(f); audit("Follow-up completed (patient returned)",fuId+" · session added to "+t.id+" for "+pat(t.pid).name)}}
   const eff=(S.products.find(p=>p.id===d.use)||{}).mode||S.settings.consumption;
   if(d.use && +d.qty>0){ const p=S.products.find(p=>p.id===d.use); const auto=(eff==="Automatic"||(eff==="Hybrid"&&p.mode!=="Manual")); S.movements.push({d:d.date,type:auto?"Auto consumption":"Manual consumption",detail:`${d.qty} × ${p.name} (${p.uom}) linked to ${t.id} session — container state unchanged`,by:auto?"System (Automatic)":actorName()}); }
   if(+d.amt>0){ const rid=uid("RCPT"); S.ledger.push({id:rid,pid:t.pid,d:d.date,type:"payment",method:d.method,ref:d.ref||"",by:actorName(),note:(d.outcome==="last"?"Final session payment · ":"Session payment · ")+t.name,alloc:[{tid:t.id,amt:+d.amt}]}); audit("Session payment recorded",rid+" "+inr(+d.amt)+" for "+t.id) }
@@ -715,24 +895,24 @@ function discountModal(tid){const t=trt(tid); if(!t) return;
   audit(d.kind==="discount"?"Discount approved":"Balance written off",id+" "+inr(amt)+" on "+t.id); toast("Recorded as a separate ledger entry — history preserved"); return null;
  },false,form=>{ fel(form,"info").value=`Patient: ${pat(t.pid).name} (${t.pid})\nTreatment / Consultancy: ${t.name} (${t.id}) · ${t.status}${t.cid?" · Consultation "+t.cid:""}\nAgreed amount: ${inr(t.price)} · Net paid: ${inr(tNetPaid(t))} · Discounts so far: ${inr(tDisc(t))}\nRemaining outstanding amount: ${inr(tDue(t))}`; });}
 function paymentModal(pid){
- const patientsWithTx=S.patients.filter(p=>S.treatments.some(t=>t.pid===p.id));
- if(!patientsWithTx.length) return toast("Add a treatment first — payments allocate to treatments.");
+ const patientsWithTx=S.patients.filter(p=>S.treatments.some(t=>t.pid===p.id)||consultDueTotal(p.id)>0);
+ if(!patientsWithTx.length) return toast("Add a treatment or a consultancy charge first — payments allocate to those.");
  openModal("Record Payment (split across treatments supported)",[
   ["pid","Patient","select",patientsWithTx.map(p=>[p.id,p.name+" · due "+money(pDue(p.id))]),true],
   ["method","Payment method","select",["Cash","UPI","Card","Bank Transfer"]],["ref","Transaction / reference no.","text",""],
   ["total","Total received (₹)","number",'min="1" required',true],["note","Note","text",""],
   ["alloc","Allocation — enter amount per treatment below","area",'readonly rows="2"']],
  d=>{ const total=+d.total; if(!(total>0)) return "Enter the amount received.";
-  const allocs=S.treatments.filter(t=>t.pid===d.pid).map(t=>({tid:t.id,amt:+((document.querySelector(`[name="al_${t.id}"]`)||{}).value||0)})).filter(a=>a.amt>0);
+  const allocs=[...S.treatments.filter(t=>t.pid===d.pid).map(t=>({tid:t.id,amt:+((document.querySelector(`[name="al_${t.id}"]`)||{}).value||0)})),...S.consultations.filter(c=>c.pid===d.pid&&cDue(c)>0).map(c=>({cid:c.id,amt:+((document.querySelector(`[name="al_${c.id}"]`)||{}).value||0)}))].filter(a=>a.amt>0);
   const sum=allocs.reduce((a,x)=>a+x.amt,0); if(sum!==total) return `Allocations (${inr(sum)}) must equal total received (${inr(total)}). Adjust the per-treatment amounts.`;
-  const id=uid("RCPT"); S.ledger.push({id,pid:d.pid,d:today(),type:"payment",method:d.method,ref:d.ref||"",by:actorName(),note:d.note||"",alloc:allocs}); state.focusTx=allocs.map(a=>a.tid); allocs.forEach(a=>touch(trt(a.tid)));
+  const id=uid("RCPT"); S.ledger.push({id,pid:d.pid,d:today(),type:"payment",method:d.method,ref:d.ref||"",by:actorName(),note:d.note||"",alloc:allocs}); state.focusTx=allocs.filter(a=>a.tid).map(a=>a.tid); allocs.forEach(a=>{if(a.tid)touch(trt(a.tid)); if(a.cid)touch(S.consultations.find(c=>c.id===a.cid))});
   audit("Payment recorded",id+" "+inr(total)+" · "+d.method); toast("Payment recorded · Receipt "+id); state.ptab="payments"; setTimeout(()=>go("profile",d.pid),50); return null;
  },true,form=>{
-  const draw=()=>{const p=form.pid.value; const ts=S.treatments.filter(t=>t.pid===p);
-   form.alloc.value=ts.map(t=>`${t.name}: due ${inr(tDue(t))}`).join("\n")||"No treatments";
+  const draw=()=>{const p=form.pid.value; const ts=S.treatments.filter(t=>t.pid===p); const cs=S.consultations.filter(c=>c.pid===p&&cDue(c)>0);
+   form.alloc.value=[...ts.map(t=>`${t.name}: due ${inr(tDue(t))}`),...cs.map(c=>`Consultancy (${c.id}): due ${inr(cDue(c))}`)].join("\n")||"No treatments or consultancy dues";
    let host=document.getElementById("allocHost"); if(host) host.remove();
    host=document.createElement("div"); host.id="allocHost"; host.className="f";
-   let remaining=+form.total.value||0; ts.forEach(t=>{const l=document.createElement("label");l.innerHTML=`<b>Allocate to ${esc(t.name)} (${t.id}) — due ${inr(tDue(t))}</b>`;const i=document.createElement("input");i.type="number";i.name="al_"+t.id;i.min="0";const give=Math.max(0,Math.min(tDue(t),remaining));remaining-=give;i.value=give;l.appendChild(i);host.appendChild(l)});
+   let remaining=+form.total.value||0; ts.forEach(t=>{const l=document.createElement("label");l.innerHTML=`<b>Allocate to ${esc(t.name)} (${t.id}) — due ${inr(tDue(t))}</b>`;const i=document.createElement("input");i.type="number";i.name="al_"+t.id;i.min="0";const give=Math.max(0,Math.min(tDue(t),remaining));remaining-=give;i.value=give;l.appendChild(i);host.appendChild(l)}); cs.forEach(c=>{const l=document.createElement("label");l.innerHTML=`<b>Allocate to Consultancy (${c.id}) — due ${inr(cDue(c))}</b>`;const i=document.createElement("input");i.type="number";i.name="al_"+c.id;i.min="0";const give=Math.max(0,Math.min(cDue(c),remaining));remaining-=give;i.value=give;l.appendChild(i);host.appendChild(l)});
    form.querySelector(".f").appendChild(host)};
   form.pid.addEventListener("change",draw); form.total.addEventListener("input",draw);
   if(pid) form.pid.value=pid; draw();
@@ -747,7 +927,7 @@ function refundModal(){
  d=>{const orig=S.ledger.find(l=>l.id===d.orig); const amt=+d.amt; if(!(amt>0)||!d.reason.trim()) return "Enter amount and reason.";
   const already=S.ledger.filter(l=>l.type==="refund"&&l.linkedTo===orig.id).reduce((a,l)=>a+l.alloc.reduce((x,y)=>x+ +y.amt,0),0);
   const origTotal=orig.alloc.reduce((a,x)=>a+ +x.amt,0); if(amt+already>origTotal) return `Refund exceeds refundable balance ${inr(origTotal-already)} on ${orig.id}.`;
-  const first=orig.alloc[0]; const id=uid("RFD"); S.ledger.push({id,pid:orig.pid,d:today(),type:"refund",method:d.method,ref:"",by:actorName(),note:d.reason.trim(),linkedTo:orig.id,alloc:[{tid:first.tid,amt}]});
+  const first=orig.alloc[0]; const id=uid("RFD"); S.ledger.push({id,pid:orig.pid,d:today(),type:"refund",method:d.method,ref:"",by:actorName(),note:d.reason.trim(),linkedTo:orig.id,alloc:[first.cid?{cid:first.cid,amt}:{tid:first.tid,amt}]});
   audit("Refund recorded",id+" "+inr(amt)+" linked to "+orig.id); toast("Refund recorded — original payment untouched"); return null})}
 function followupModal(pid,tid){
  openModal("Schedule Follow-up",[
@@ -762,6 +942,91 @@ function followupModal(pid,tid){
   audit("Follow-up scheduled",id+" for "+pat(d.pid).name+" on "+dt); toast("Follow-up date calculated: "+dIN(dt)); return null;
  },false,form=>{if(pid)form.pid.value=pid; if(tid){form.tid.value=tid;form.kind.value="Treatment"}})}
 function fuAct(id,st){const f=S.followups.find(x=>x.id===id); if(f){f.status=st; touch(f); audit("Follow-up "+st.toLowerCase(),id+" · "+pat(f.pid).name); save(); render(); toast("Follow-up "+st)}}
+function fuReturn(id){const f=S.followups.find(x=>x.id===id); if(!f) return;
+ const live=S.treatments.filter(t=>t.pid===f.pid&&["Ongoing","On Hold","Planned"].includes(t.status));
+ if(!live.length) return toast("No live treatment for "+pat(f.pid).name+" — start a new consultation instead.");
+ const ordered=[...live.filter(t=>t.id===f.tid),...live.filter(t=>t.id!==f.tid)];
+ openModal("Patient Returned — Which Treatment?",[
+  ["tid","Treatment the patient has returned for ("+pat(f.pid).name+")","select",ordered.map(t=>[t.id,t.name+" · "+t.status+" · due "+inr(tDue(t))]),true]],
+ d=>{ setTimeout(()=>sessionModal(d.tid,id),60); return null; },false,form=>{ if(f.tid&&live.some(t=>t.id===f.tid)) fel(form,"tid").value=f.tid; });}
+function fuCancel(id){const f=S.followups.find(x=>x.id===id); if(!f) return;
+ const t=f.tid?trt(f.tid):null, due=t?tDue(t):0;
+ if(!t||due<=0){ f.status="Cancelled"; touch(f); audit("Follow-up cancelled",id+" · "+pat(f.pid).name); save(); render(); toast("Follow-up cancelled"); return; }
+ openModal("Cancel Follow-up — Pending Amount",[
+  ["info","Pending amount on the linked treatment","area","readonly rows=\"3\""],
+  ["action","Pending amount should","select",[["keep","Keep as outstanding"],["writeoff","Write-off"],["discount","Discount"]]],
+  ["amt","Amount (₹)","number",`min="0" max="${due}" value="${due}" required`,true],
+  ["reason","Reason (required for write-off / discount)","text",""]],
+ d=>{ if(d.action!=="keep"){ const amt=+d.amt; if(!(amt>0)||amt>due) return "Enter an amount above zero, up to "+inr(due)+"."; if(!d.reason.trim()) return "Enter a reason for the write-off or discount.";
+   const kind=d.action==="writeoff"?"writeoff":"discount"; const aid=uid(kind==="writeoff"?"WO":"DSC"); S.ledger.push({id:aid,pid:f.pid,d:today(),type:kind,method:"",ref:"",by:actorName(),note:d.reason.trim()+" · follow-up "+id+" cancelled",alloc:[{tid:t.id,amt}]}); audit(kind==="writeoff"?"Balance written off (follow-up cancelled)":"Discount approved (follow-up cancelled)",aid+" "+inr(amt)+" on "+t.id); markFocus(t.id); }
+  f.status="Cancelled"; touch(f); audit("Follow-up cancelled",id+" · "+pat(f.pid).name+" · "+t.name); toast(d.action==="keep"?"Follow-up cancelled. Pending amount kept as outstanding":"Follow-up cancelled. Pending amount recorded as "+d.action); return null;
+ },false,form=>{ fel(form,"info").value=`Patient: ${pat(f.pid).name}\nTreatment: ${t.name} (${t.id})\nPending amount: ${inr(due)}`; });}
+function showDashBreakup(){const rows=dashBreakupRows(), dm=dashMoney();
+ const tot=rows.reduce((a,r)=>({val:a.val+r.val,coll:a.coll+r.coll,due:a.due+r.due}),{val:0,coll:0,due:0});
+ const table=tbl(["Treatment","Total treatment amount","Amount collected","Outstanding balance"],rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${money(r.val)}</td><td>${money(r.coll)}</td><td class="${r.due>0?"neg":""}">${money(r.due)}</td></tr>`),"No treatments in this filter.",`<tfoot><tr><td>Total (treatments)</td><td>${money(tot.val)}</td><td>${money(tot.coll)}</td><td>${money(tot.due)}</td></tr></tfoot>`);
+ const consultLine=state.tfilter==="all"&&(dm.cTotal||dm.cCollected||dm.cDue)?`<p class="hint" style="margin-top:10px">Consultancy (not a treatment): charged ${money(dm.cTotal)} in this period · collected ${money(dm.cCollected)} · outstanding ${money(dm.cDue)}. This is included in the Amount collected and Outstanding cards above, but not in Total treatment amount.</p>`:"";
+ $("#modal").innerHTML=`<div class="mb" onclick="if(event.target===this)closeModal()"><div class="md wide"><h2>Treatment-wise break-up</h2><p class="sub">${dIN(state.from)} – ${dIN(state.to)} for Total treatment amount and Amount collected · Outstanding balance is still pending today${state.tfilter!=="all"?" · Treatment: "+esc(state.tfilter):""}</p>${table}${consultLine}<div class="mfoot"><button class="btn" onclick="closeModal()">Close</button></div></div></div>`;}
+/* ---------- Patient Queue actions ---------- */
+function qEntry(id){return (S.queue||[]).find(q=>q.id===id)}
+function qCall(id){const q=qEntry(id); if(!q||q.status!=="Waiting")return; qSetStatus(q,"Called","Called"); audit("Queue patient called",q.id+" Q"+q.qnum+" · "+pat(q.pid).name); save(); render(); toast("Called Q"+q.qnum+" — "+pat(q.pid).name)}
+function qStart(id){const q=qEntry(id); if(!q||q.status!=="Called")return; qSetStatus(q,"In Consultation","Consultation started"); state.queueCtx={qid:q.id,pid:q.pid}; state.ptab="consultations"; audit("Queue consultation started",q.id+" Q"+q.qnum+" · "+pat(q.pid).name); save(); go("profile",q.pid); toast("In Consultation — "+pat(q.pid).name)}
+function qSet(id,st){const q=qEntry(id); if(!q)return; if(st==="Waiting"&&q.status==="On Hold"){qSetStatus(q,"Waiting","Resumed from On Hold")} else if(st==="Completed"){qSetStatus(q,"Completed","Visit completed")} else qSetStatus(q,st,st); if(st==="Completed"&&state.queueCtx&&state.queueCtx.qid===id) state.queueCtx=null; audit("Queue status changed",q.id+" Q"+q.qnum+" → "+st+" · "+pat(q.pid).name); save(); render(); toast("Q"+q.qnum+" → "+st)}
+function qRecall(id){const q=qEntry(id); if(!q||q.status!=="Skipped")return; const maxPos=Math.max(0,...qToday().map(x=>x.pos||0)); const pp=q.pos; q.pos=maxPos+1; qSetStatus(q,"Waiting","Recalled after skip"); qHist(q,"Skipped",pp,q.priority,"Recall repositioned to end"); audit("Queue patient recalled",q.id+" Q"+q.qnum); save(); render(); toast("Recalled Q"+q.qnum+" at the end of the queue")}
+function qEmergency(id){const q=qEntry(id); if(!q||!["Waiting","Called"].includes(q.status))return; const pp=q.pos,ppr=q.priority; q.priority=q.priority==="Emergency"?"Normal":"Emergency"; if(q.priority==="Emergency"){q.emergencyBy=actorName();q.emergencyAt=qNow()}else{q.emergencyBy="";q.emergencyAt=""} q.updatedAt=qNow(); qHist(q,q.status,pp,ppr,q.priority==="Emergency"?"Marked emergency":"Emergency removed"); audit("Queue priority changed",q.id+" Q"+q.qnum+" → "+q.priority+" · "+pat(q.pid).name); save(); render(); toast("Q"+q.qnum+" priority: "+q.priority)}
+function qMove(id,dir){const q=qEntry(id); if(!q||q.status!=="Waiting")return; const group=qToday().filter(x=>x.status==="Waiting"&&x.priority===q.priority).sort((a,b)=>(a.pos||0)-(b.pos||0)); const i=group.findIndex(x=>x.id===id), j=i+dir; if(i<0||j<0||j>=group.length) return toast("Already at the "+(dir<0?"top":"bottom")+" of the "+q.priority+" group."); const other=group[j], pp=q.pos, op=other.pos; q.pos=op; other.pos=pp; q.updatedAt=other.updatedAt=qNow(); qHist(q,q.status,pp,q.priority,"Manual reorder "+(dir<0?"up":"down")); qHist(other,other.status,op,other.priority,"Manual reorder (swapped)"); audit("Queue reordered","Q"+q.qnum+" swapped with Q"+other.qnum); save(); render()}
+function qSendNext(){const cand=qCandidates(state.qSendDoc||""); if(!cand.length) return toast(state.qSendDoc?"No waiting patient assigned to "+docName(state.qSendDoc)+".":"No waiting patient to send."); const q=cand[0]; qSetStatus(q,"Called","Send Next"); audit("Queue Send Next",q.id+" Q"+q.qnum+" · "+pat(q.pid).name+(state.qSendDoc?" · for "+docName(state.qSendDoc):"")); save(); render(); toast("Send Next called Q"+q.qnum+" — "+pat(q.pid).name+". Use Start consultation when the patient goes in.")}
+function qDoctorModal(id){const q=qEntry(id); if(!q)return;
+ openModal("Change Assigned Doctor — Q"+q.qnum,[["doctor","Assigned doctor (blank keeps the common queue)","select",[["","Unassigned — common queue"]].concat(S.doctors.map(d=>[d.id,d.name+" · "+d.spec]))]],
+ d=>{const old=q.doctor; q.doctor=d.doctor||""; q.updatedAt=qNow(); audit("Queue doctor changed",q.id+" Q"+q.qnum+" · "+(old?docName(old):"Unassigned")+" → "+(q.doctor?docName(q.doctor):"Unassigned")); toast("Doctor updated for Q"+q.qnum); return null; });}
+function queueModal(){
+ const first=S.patients[0];
+ openModal("Add to Queue",[
+  ["mode","Patient","radio",[["existing","Existing patient"],["new","New patient"]]],
+  ["psearch","Search existing patient (name, mobile or patient ID)","text",'placeholder="Type to filter the patient list below…" autocomplete="off"'],
+  ["pid","Existing patient","select",S.patients.map(p=>[p.id,p.name+" · "+p.id+" · "+p.phone]),true],
+  ["psum","Patient summary","area","readonly rows=\"4\""],
+  ["nname","New patient — Patient name","text",""],["nphone","New patient — Mobile number","tel",""],["nwa","New patient — WhatsApp number (optional, uses mobile if blank)","tel",""],
+  ["nemail","New patient — Email (optional)","email",""],["naddr","New patient — Address (optional)","area",""],["ncity","New patient — City","text",""],
+  ["visit","Visit purpose","select",["New Consultation","Ongoing Treatment","Treatment Follow-up","General Check-up","Other"],true],
+  ["tid","Selected treatment (optional)","select",[["","— None —"]]],
+  ["doctor","Assigned doctor (optional — blank stays in the common queue)","select",[["","Unassigned — common queue"]].concat(S.doctors.map(d=>[d.id,d.name+" · "+d.spec]))],
+  ["priority","Priority","radio",[["Normal","Normal"],["Emergency","Emergency"]]]],
+ d=>{
+  const branch=qBranch(); let pid=d.pid;
+  if(!qPerm("assign")&&d.doctor) return "You do not have permission to assign a doctor.";
+  if(!qPerm("emergency")&&d.priority==="Emergency") return "You do not have permission to mark a patient as emergency.";
+  if(d.mode==="new"){
+   if(!d.nname.trim()||!d.nphone.trim()||!d.ncity.trim()) return "For a new patient, fill name, mobile number and city. Email is optional.";
+   if(d.nemail.trim()&&!d.nemail.includes("@")) return "Email looks invalid — check it, or leave it blank.";
+   pid="P-"+(1001+S.patients.length);
+   S.patients.push({id:pid,name:d.nname.trim(),phone:d.nphone.trim(),wa:(d.nwa||"").trim()||d.nphone.trim(),email:d.nemail.trim(),city:d.ncity.trim(),addr:d.naddr||"",branch,reg:today(),photo:""});
+   audit("Patient registered (from queue)",pid+" "+d.nname);
+  } else {
+   if(!pid) return "Select an existing patient.";
+   const dup=(S.queue||[]).find(q=>q.pid===pid&&q.qdate===today()&&q.branch===branch&&Q_ACTIVE.includes(q.status));
+   if(dup) return pat(pid).name+" is already in today's queue as Q"+dup.qnum+" ("+dup.status+"). A second active entry is not allowed.";
+   if(d.tid&&["Ongoing Treatment","Treatment Follow-up"].includes(d.visit)){const rt=trt(d.tid); if(!rt||rt.pid!==pid) return "Selected treatment does not belong to this patient.";}
+  }
+  const todays=(S.queue||[]).filter(q=>q.qdate===today()&&q.branch===branch);
+  const entry={id:uid("Q"),branch,pid,qdate:today(),qnum:todays.length+1,pos:Math.max(0,...todays.map(q=>q.pos||0))+1,visitType:d.visit,tid:["Ongoing Treatment","Treatment Follow-up"].includes(d.visit)?(d.tid||""):"",doctor:d.doctor||"",priority:d.priority||"Normal",status:"Waiting",addedBy:actorName(),arrivedAt:qNow(),calledAt:"",startedAt:"",completedAt:"",consultId:"",emergencyBy:d.priority==="Emergency"?actorName():"",emergencyAt:d.priority==="Emergency"?qNow():"",createdAt:qNow(),updatedAt:qNow()};
+  (S.queue=S.queue||[]).push(entry); qHist(entry,"","", "", "Added to queue");
+  audit("Added to queue",entry.id+" Q"+entry.qnum+" · "+pat(pid).name+" · "+d.visit+(entry.priority==="Emergency"?" · EMERGENCY":""));
+  toast("Added to queue: Q"+entry.qnum+" — "+pat(pid).name); return null;
+ },true,form=>{
+  const pidSel=fel(form,"pid"), search=fel(form,"psearch"), psum=fel(form,"psum"), tidSel=fel(form,"tid");
+  const summaryFor=pid=>{const p=pat(pid); const ts=S.treatments.filter(t=>t.pid===pid); const ong=ts.filter(t=>["Ongoing","On Hold","Planned"].includes(t.status)); const nf=S.followups.filter(f=>f.pid===pid&&f.status==="Due").sort((a,b)=>a.d.localeCompare(b.d))[0];
+   return `${p.name} · ${p.id}\nPhone: ${p.phone||"—"}${p.wa?" · WhatsApp: "+p.wa:""} · ${p.city||""} · ${branchName(p.branch)}\nTreatments: ${ts.length} total${ong.length?" · Ongoing: "+ong.map(t=>t.name+" ("+t.status+")").join(", "):" · No ongoing treatment"}${nf?"\nNext follow-up: "+dIN(nf.d)+" — "+nf.notes:"\nNo open follow-up."}`;};
+  const refreshTreats=()=>{const pid=pidSel.value; const ts=S.treatments.filter(t=>t.pid===pid&&t.status!=="Cancelled"); const cur=tidSel.value; tidSel.innerHTML=`<option value="">— None —</option>`+ts.map(t=>`<option value="${t.id}">${esc(t.name)} · ${esc(t.status)}</option>`).join(""); if(ts.some(t=>t.id===cur)) tidSel.value=cur; };
+  const refreshPatients=()=>{const q=(search.value||"").trim().toLowerCase(); const hits=S.patients.filter(p=>!q||(p.name+" "+p.id+" "+p.phone).toLowerCase().includes(q)); const cur=pidSel.value; pidSel.innerHTML=hits.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.id} · ${esc(p.phone)}</option>`).join("")||`<option value="">No patient matches this search</option>`; if(hits.some(p=>p.id===cur)) pidSel.value=cur; if(pidSel.value){psum.value=summaryFor(pidSel.value); refreshTreats();} };
+  const modeEls={existing:["psearch","pid","psum"],new:["nname","nphone","nwa","nemail","naddr","ncity"]};
+  const setMode=()=>{const mode=form.querySelector('[name="mode"]:checked')?.value||"existing"; Object.entries(modeEls).forEach(([k,names])=>names.forEach(n=>{const el=fel(form,n); if(el) el.closest("label").style.display=(k===mode)?"":"none"})); if(mode==="existing"&&pidSel.value) psum.value=summaryFor(pidSel.value); };
+  form.querySelectorAll('[name="mode"]').forEach(r=>r.addEventListener("change",setMode));
+  search.addEventListener("input",refreshPatients); pidSel.addEventListener("change",()=>{if(pidSel.value){psum.value=summaryFor(pidSel.value); refreshTreats();}});
+  const visitSel=fel(form,"visit"); const toggleTid=()=>{const show=["Ongoing Treatment","Treatment Follow-up"].includes(visitSel.value); tidSel.closest("label").style.display=show?"":"none"}; visitSel.addEventListener("change",toggleTid);
+  if(!qPerm("assign")) fel(form,"doctor").closest("label").style.display="none";
+  if(!qPerm("emergency")) form.querySelectorAll('[name="priority"]').forEach(r=>{r.closest("div").style.display="none"});
+  refreshPatients(); setMode(); toggleTid();
+ });}
 function newRxModal(){
  openModal("New Prescription",[
   ["pid","Patient","select",S.patients.map(p=>[p.id,p.name+" · "+p.id]),true],
