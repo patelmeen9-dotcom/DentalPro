@@ -409,15 +409,17 @@ dash(){
  const treatWise=`<div class="box"><h3>Treatment-wise value & outstanding ${hideMoney()?'<span class="tag warn">Amounts hidden for this role</span>':""}</h3><div class="bars">${twFiltered.slice(0,5).map(([n,r])=>{const mx=Math.max(...twFiltered.map(x=>x[1].val),1);return `<div><span>${esc(n)}</span><span class="bar"><i style="width:${Math.round(r.val/mx*100)}%"></i></span><span class="right">${money(r.val)} · due ${money(r.due)}</span></div>`}).join("")||'<p class="mut">No treatments match this filter.</p>'}</div><button class="btn sm" onclick="go('reports')">Open full financial report →</button></div>`;
  const fuBox=`<div class="box"><h3>Follow-ups needing attention</h3>${[...overF,...dueF].slice(0,5).map(f=>`<p style="margin:7px 0">${fuTag(f)} <b>${esc(pat(f.pid).name)}</b> — ${esc(f.notes)}<br><small class="mut">${dIN(f.d)} · ${f.kind}${f.tid?" · "+esc((trt(f.tid)||{}).name||""):""}</small></p>`).join("")||'<p class="mut">No follow-ups due.</p>'}<button class="btn sm" onclick="go('followups')">View all follow-ups</button></div>`;
  const invBox=`<div class="box"><h3>Inventory alerts</h3>${low.map(p=>`<p style="margin:6px 0">${tag("Low stock","bad")} ${esc(p.name)} — ${stockCount(p)} container(s) left (threshold ${p.threshold})</p>`).join("")}${exp.map(p=>`<p style="margin:6px 0">${tag("Expiry soon","warn")} ${esc(p.name)} — earliest batch expires ${dIN(p.containers.filter(c=>c.st!=="Finished").map(c=>c.exp).sort()[0])}</p>`).join("")}${!low.length&&!exp.length?'<p class="mut">Stock healthy.</p>':""}<button class="btn sm" onclick="go('inventory')">Open inventory</button></div>`;
- if(state.role==="franchise") return head+`<div class="cards">${card("Franchisees / branches","2 / 4","Shah Dental LLP · Patel Dental LLP","franchise")}${card("Patients (network)",S.patients.length,"Aggregate only — no patient detail","franchise")}${moneyCards}${card("Ongoing treatments",ongoing.length,"","treatments")}</div>`+treatWise+`<div class="box"><h3>Branch comparison</h3><p class="sub">Patient-level clinical detail stays at the clinic unless explicitly granted (Settings → Franchise privacy).</p></div>`+VIEWS.franchise(true);
+ const qt=qToday(), queueBox=can("queue")?`<div class="box noprint"><h3>Patient Queue — today at ${esc(branchName(qBranch()))}</h3><p class="mut" style="margin:4px 0">Waiting ${qt.filter(q=>q.status==="Waiting").length} · Called ${qt.filter(q=>q.status==="Called").length} · In Consultation ${qt.filter(q=>q.status==="In Consultation").length} · Emergency ${qt.filter(q=>q.priority==="Emergency"&&Q_ACTIVE.includes(q.status)).length} · Completed ${qt.filter(q=>q.status==="Completed").length}</p><button class="btn p" onclick="startQueue()">Start queue</button> <button class="btn" onclick="go('queue')">Edit existing queue</button> <span class="hint">Start queue opens Patient Queue and the Add to Queue form. Edit opens the queue list to change status, doctor, priority or order.</span></div>`:"";
+ if(state.role==="franchise") return head+`<div class="cards">${card("Franchisees / branches","2 / 4","Shah Dental LLP · Patel Dental LLP","franchise")}${card("Patients (network)",S.patients.length,"Aggregate only — no patient detail","franchise")}${moneyCards}${card("Ongoing treatments",ongoing.length,"","treatments")}</div>`+queueBox+treatWise+`<div class="box"><h3>Branch comparison</h3><p class="sub">Patient-level clinical detail stays at the clinic unless explicitly granted (Settings → Franchise privacy).</p></div>`+VIEWS.franchise(true);
  if(state.role==="receptionist") return head+`<div class="cards">${moneyCards}${card("New registrations",newP,"Selected period","patients")}${card("Follow-ups due / overdue",dueF.length+" / "+overF.length,"","followups")}${card("Patients with balance due",new Set(S.patients.filter(p=>pDue(p.id)>0).map(p=>p.id)).size,hideMoney()?"Visibility off in settings":"See Payments","payments")}${card("Low-stock products",low.length,"Update stock before "+S.settings.reminderTime,"inventory")}${card("Ongoing treatments",ongoing.length,"Across doctors","treatments")}</div>
+ ${queueBox}
  <div class="box noprint"><h3>Quick actions</h3><button class="btn p" onclick="registerPatient()">Register patient</button> <button class="btn" onclick="go('patients')">Search patient</button> <button class="btn" onclick="paymentModal()">Record payment</button> <button class="btn" onclick="go('followups')">Follow-ups</button> <button class="btn" onclick="go('containers')">Update containers</button> <button class="btn" onclick="purchaseModal()">Add purchase</button></div>
  <div class="grid2"><div>${fuBox}</div><div>${invBox}</div></div>
  <h2>Ongoing treatments</h2>${tbl(["Patient","Treatment","Status","Sessions","Agreed","Collected","Due"],treatRows(ongoing),"No ongoing treatments.")}`;
- if(state.role==="doctor") return head+`<div class="cards">${card("Ongoing treatments",ongoing.length,"","treatments")}${card("Completed",S.treatments.filter(t=>t.status==="Completed").length,"All time","treatments")}${moneyCards}${card("Follow-ups overdue",overF.length,"Needs review","followups")}</div><div class="grid3"><div>${treatWise}</div><div>${fuBox}</div></div><h2>Recent consultations</h2>${tbl(["Date","Patient","Complaint","Suggestion"],S.consultations.slice().reverse().slice(0,5).map(c=>`<tr class="clk" onclick="go('profile','${c.pid}')"><td>${dIN(c.d)}</td><td><b>${esc(pat(c.pid).name)}</b></td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td></tr>`))}<h2>Ongoing treatments</h2>${tbl(["Patient","Treatment","Status","Sessions","Agreed","Collected","Due"],treatRows(ongoing))}`;
+ if(state.role==="doctor") return head+`<div class="cards">${card("Ongoing treatments",ongoing.length,"","treatments")}${card("Completed",S.treatments.filter(t=>t.status==="Completed").length,"All time","treatments")}${moneyCards}${card("Follow-ups overdue",overF.length,"Needs review","followups")}</div>${queueBox}<div class="grid3"><div>${treatWise}</div><div>${fuBox}</div></div><h2>Recent consultations</h2>${tbl(["Date","Patient","Complaint","Suggestion"],S.consultations.slice().reverse().slice(0,5).map(c=>`<tr class="clk" onclick="go('profile','${c.pid}')"><td>${dIN(c.d)}</td><td><b>${esc(pat(c.pid).name)}</b></td><td>${esc(c.complaint)}</td><td>${esc(c.suggestion)}</td></tr>`))}<h2>Ongoing treatments</h2>${tbl(["Patient","Treatment","Status","Sessions","Agreed","Collected","Due"],treatRows(ongoing))}`;
  /* admin */
  const spend=S.products.reduce((a,p)=>a+p.containers.reduce((x,c)=>x+c.cost,0),0), stockVal=S.products.reduce((a,p)=>a+p.containers.filter(c=>c.st!=="Finished").reduce((x,c)=>x+c.cost,0),0);
- return head+`<div class="cards">${card("Total patients",S.patients.length,newP+" new in period","patients")}${card("Active team",S.team.filter(x=>x.on).length,"Doctors + staff","team")}${card("Ongoing / completed",ongoing.length+" / "+S.treatments.filter(t=>t.status==="Completed").length,"","treatments")}${moneyCards}${card("Discounts / refunds",money(discs)+" / "+money(refunds),"Selected period","reports")}${card("Stock value / spend",inr(stockVal)+" / "+inr(spend),"Valuation: "+S.settings.valuation,"inventory")}</div><div class="grid3"><div>${treatWise}</div><div>${invBox}</div></div><div class="grid2"><div>${fuBox}</div><div class="box"><h3>Recent audit activity</h3>${S.audit.slice(0,5).map(a=>`<p style="margin:7px 0"><b>${esc(a.action)}</b> — ${esc(a.detail)}<br><small class="mut">${esc(a.actor)} · ${dIN(a.d)} · ${esc(a.scope)}</small></p>`).join("")}<button class="btn sm" onclick="go('audit')">Open audit log</button></div></div>`;
+ return head+`<div class="cards">${card("Total patients",S.patients.length,newP+" new in period","patients")}${card("Active team",S.team.filter(x=>x.on).length,"Doctors + staff","team")}${card("Ongoing / completed",ongoing.length+" / "+S.treatments.filter(t=>t.status==="Completed").length,"","treatments")}${moneyCards}${card("Discounts / refunds",money(discs)+" / "+money(refunds),"Selected period","reports")}${card("Stock value / spend",inr(stockVal)+" / "+inr(spend),"Valuation: "+S.settings.valuation,"inventory")}</div>${queueBox}<div class="grid3"><div>${treatWise}</div><div>${invBox}</div></div><div class="grid2"><div>${fuBox}</div><div class="box"><h3>Recent audit activity</h3>${S.audit.slice(0,5).map(a=>`<p style="margin:7px 0"><b>${esc(a.action)}</b> — ${esc(a.detail)}<br><small class="mut">${esc(a.actor)} · ${dIN(a.d)} · ${esc(a.scope)}</small></p>`).join("")}<button class="btn sm" onclick="go('audit')">Open audit log</button></div></div>`;
 },
 patients(){
  const q=state.search.toLowerCase();
@@ -708,7 +710,25 @@ function followupConsultModal(parentId){
  const p=pat(parent.pid); if(!p||!p.id) return toast("Patient not found for this consultancy.");
  const initials=consInitials(p.id).filter(c=>consBranch(c)===(p.branch||consBranch(parent)));
  if(!initials.length) return toast("No Initial consultancy for this patient in this clinic/branch.");
- const relTreats=S.treatments.filter(t=>t.pid===p.id&&t.status!=="Cancelled");
+ const liveTreats=S.treatments.filter(t=>t.pid===p.id&&["Ongoing","On Hold","Planned"].includes(t.status));
+ const sessRx=[], newRx=[];
+ const newRow=()=>({med:"",t:"Tablet",m:1,a:0,n:1,days:5,sz:"Medium",instr:"",food:"after"});
+ const rxQty=r=>r.t==="Tablet"?(((+r.m||0)+(+r.a||0)+(+r.n||0))*(+r.days||0)):0;
+ const rxHTML=(scope,j,r)=>`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;border-top:1px dashed var(--line);padding-top:6px;margin-top:6px">
+  <label class="hint">Medicine<br><input list="medlistModal" value="${esc(r.med)}" data-rx="${scope}" data-j="${j}" data-f="med" placeholder="Search medicine…" style="min-width:150px"></label>
+  <label class="hint">Type<br><select data-rx="${scope}" data-j="${j}" data-f="t">${["Tablet","Tube","Syrup"].map(t=>`<option ${r.t===t?"selected":""}>${t}</option>`).join("")}</select></label>
+  ${r.t==="Tablet"?`<label class="chk"><input type="checkbox" ${r.m?"checked":""} data-rx="${scope}" data-j="${j}" data-f="m"> Morning</label><label class="chk"><input type="checkbox" ${r.a?"checked":""} data-rx="${scope}" data-j="${j}" data-f="a"> Afternoon</label><label class="chk"><input type="checkbox" ${r.n?"checked":""} data-rx="${scope}" data-j="${j}" data-f="n"> Night</label><label class="hint">Days<br><input type="number" min="1" value="${r.days}" data-rx="${scope}" data-j="${j}" data-f="days" style="width:64px"></label><span class="tag info">Qty ${rxQty(r)}</span>`
+  :`<label class="hint">Size<br><select data-rx="${scope}" data-j="${j}" data-f="sz">${["Small","Medium","Large"].map(s=>`<option ${r.sz===s?"selected":""}>${s}</option>`).join("")}</select></label>`}
+  <label class="chk"><input type="radio" name="${scope}food_${j}" ${r.food==="before"?"checked":""} data-rx="${scope}" data-j="${j}" data-f="food" data-v="before"> Before eating</label>
+  <label class="chk"><input type="radio" name="${scope}food_${j}" ${r.food!=="before"?"checked":""} data-rx="${scope}" data-j="${j}" data-f="food" data-v="after"> After eating</label>
+  <label class="hint">Instructions<br><input value="${esc(r.instr)}" data-rx="${scope}" data-j="${j}" data-f="instr" placeholder="Optional note"></label>
+  <button type="button" class="btn sm danger" data-rxrm="${scope}" data-j="${j}">Remove</button></div>`;
+ const dateAfter=(baseD,num,unit)=>{const x=new Date((baseD||today())+"T00:00:00"); const n=+num||0; if(unit==="Days")x.setDate(x.getDate()+n); if(unit==="Months")x.setMonth(x.getMonth()+n); if(unit==="Years")x.setFullYear(x.getFullYear()+n); return x.toISOString().slice(0,10)};
+ let sessRxHost=null, newRxHost=null;
+ const renderRx=(host,rows,scope,label)=>{ if(!host)return; host.innerHTML=`<datalist id="medlistModal">${S.medicineMaster.filter(m=>m.on).map(m=>`<option value="${esc(m.n)}">`).join("")}</datalist><div style="margin-top:8px"><b style="font-size:12.5px">${label}</b>${rows.map((r,j)=>rxHTML(scope,j,r)).join("")}<div style="margin-top:6px"><button type="button" class="btn sm" data-rxadd="${scope}">+ Add medicine</button></div></div>`;
+  host.querySelectorAll("[data-rx]").forEach(el=>{const upd=()=>{const r=rows[+el.dataset.j]; if(!r)return; const f=el.dataset.f; if(f==="food")r.food=el.dataset.v; else if(["m","a","n"].includes(f))r[f]=el.checked?1:0; else if(f==="days")r[f]=+el.value; else r[f]=el.value; if(f==="t")renderRx(host,rows,scope,label)}; el.addEventListener("input",upd); el.addEventListener("change",upd);});
+  host.querySelectorAll("[data-rxrm]").forEach(b=>b.addEventListener("click",()=>{rows.splice(+b.dataset.j,1); renderRx(host,rows,scope,label)}));
+  host.querySelectorAll("[data-rxadd]").forEach(b=>b.addEventListener("click",()=>{rows.push(newRow()); renderRx(host,rows,scope,label)})); };
  openModal("Add Follow-up Consultancy — "+p.name,[
   ["pinfo","Patient details (from the patient record — no new patient is created)","area","readonly rows=\"3\""],
   ["parentId","Parent consultancy (Initial only, same patient and clinic/branch)","select",initials.map(c=>[c.id,c.id+" · "+dIN(c.d)+" · "+c.complaint.slice(0,50)]),true],
@@ -716,7 +736,22 @@ function followupConsultModal(parentId){
   ["doctor","Doctor","select",S.doctors.map(d=>[d.id,d.name]),true],
   ["complaint","Patient complaints (this follow-up visit)","area","required",true],
   ["suggestion","Doctor suggestions (this follow-up visit)","area","required",true],
-  ["relTid","Related treatment (optional — no new treatment is created)","select",[["","— None —"]].concat(relTreats.map(t=>[t.id,t.name+" · "+t.status]))]],
+  ["existTid","Continue existing treatment (optional)","select",[["","— None —"]].concat(liveTreats.map(t=>[t.id,t.name+" · "+t.status+" · due "+inr(tDue(t))]))],
+  ["existAction","For this existing treatment","select",[["work","Work done today — add a session"],["reschedule","Nothing done today — only reschedule the follow-up"],["complete","Complete the treatment — no session today"]]],
+  ["dueInfo","Existing treatment — amounts","area","readonly rows=\"2\""],
+  ["swork","What was done in this session","area",""],["samt","Amount received for this session (₹)","number",'min="0" value="0"'],["smethod","Payment method","select",["Cash","UPI","Card","Bank Transfer"]],["sref","Transaction / reference no.","text",""],
+  ["sUse","Inventory used in this session (optional)","select",[["","None"]].concat(S.products.map(x=>[x.id,x.name+" · mode "+x.mode]))],["sQty","Quantity used (units, if inventory selected)","number",'min="0" value="0"'],
+  ["sOutcome","Is this the last session?","select",[["followup","No — follow-up required"],["last","Yes — this is the last session"]]],
+  ["sRemain","Remaining amount after this payment should be","select",[["keep","Keep as outstanding"],["writeoff","Add as write-off"],["discount","Add as discount"]]],
+  ["sFunum","Follow-up after (number)","number",'min="1" value="7"'],["sFuunit","Follow-up unit","select",["Days","Months","Years"]],["sFudate","Patient should return on","text","readonly"],
+  ["rNum","Reschedule follow-up after (number)","number",'min="1" value="7"'],["rUnit","Reschedule unit","select",["Days","Months","Years"]],["rDate","Patient should return on","text","readonly"],
+  ["cAction","Remaining amount on completion should be","select",[["keep","Keep as outstanding"],["writeoff","Write-off"],["discount","Discount"]]],["cAmt","Write-off / discount amount (₹)","number",'min="0" value="0"'],["cReason","Reason (required for write-off / discount)","text",""],
+  ["newName","Or start a new treatment (optional — this makes this visit a NEW Initial consultancy)","select",[["","— No new treatment —"]].concat(S.treatmentMaster.filter(m=>m.on).map(m=>[m.n,m.n+" — "+inr(m.price)]))],
+  ["newPrice","New treatment — agreed amount (₹)","number",'min="0" value="0"'],["newStart","New treatment started today?","select",[["yes","Yes — starts today"],["no","No — planned"]]],
+  ["nWork","New treatment — what was done today (first session)","area",""],["nAmt","New treatment — amount collected for this session (₹)","number",'min="0" value="0"'],["nMethod","New treatment — payment method","select",["Cash","UPI","Card","Bank Transfer"]],["nRef","New treatment — transaction / reference no.","text",""],
+  ["nOutcome","New treatment — is this the last session?","select",[["followup","No — follow-up required"],["last","Yes — last session"]]],
+  ["nRemain","New treatment — remaining amount after this payment should be","select",[["keep","Keep as outstanding"],["writeoff","Add as write-off"],["discount","Add as discount"]]],
+  ["nFunum","New treatment — follow-up after (number)","number",'min="1" value="7"'],["nFuunit","New treatment — follow-up unit","select",["Days","Months","Years"]],["nFudate","New treatment — patient should return on","text","readonly"]],
  d=>{
   if(!d.visit) return "Visit date is required.";
   if(!d.complaint.trim()||!d.suggestion.trim()) return "Patient complaints and doctor suggestions are required.";
@@ -725,15 +760,82 @@ function followupConsultModal(parentId){
   if(consType(par)!=="Initial") return "Parent must be an Initial consultancy. A follow-up cannot become a parent.";
   if(par.pid!==p.id) return "Parent consultancy belongs to another patient. Pick a parent for "+p.name+".";
   if(consBranch(par)!==(p.branch||"")) return "Parent consultancy belongs to another clinic/branch. Pick a parent from "+branchName(p.branch)+".";
-  if(d.relTid){ const rt=trt(d.relTid); if(!rt||rt.pid!==p.id) return "Related treatment does not belong to this patient. Pick one of this patient's treatments, or None."; }
-  const id=uid("C");
-  S.consultations.push({id,pid:p.id,d:d.visit,doctor:d.doctor,complaint:d.complaint.trim(),suggestion:d.suggestion.trim(),type:"Follow-up",parentId:par.id,branch:p.branch,relTid:d.relTid||"",createdBy:actorName(),createdAt:today()}); linkQueueConsult(p.id,id);
-  audit("Follow-up consultancy created",id+" under "+par.id+" for "+p.name); toast("Follow-up consultancy saved under "+par.id);
-  state.ptab="consultations"; setTimeout(()=>go("profile",p.id),50); return null;
+  const existT=d.existTid?trt(d.existTid):null;
+  if(d.existTid&&(!existT||existT.pid!==p.id)) return "Existing treatment does not belong to this patient.";
+  if(existT&&d.existAction==="work"){ if(!d.swork.trim()) return "Note down what was done in this session, or pick Only reschedule / Complete for this treatment."; if(+d.samt<0) return "Session amount cannot be negative."; if(d.sOutcome!=="last"&&!(+d.sFunum>0)) return "Follow-up interval must be greater than zero."; }
+  if(existT&&d.existAction==="reschedule"&&!(+d.rNum>0)) return "Reschedule interval must be greater than zero.";
+  if(existT&&d.existAction==="complete"&&d.cAction!=="keep"){ const due=tDue(existT); if(!(+d.cAmt>0)||+d.cAmt>due) return "Enter a write-off or discount amount above zero, up to the outstanding "+inr(due)+"."; if(!d.cReason.trim()) return "Enter a reason for the write-off or discount."; }
+  const startingNew=!!d.newName, newPrice=+d.newPrice||0;
+  if(startingNew){ if(!(newPrice>=0)) return "Enter a valid amount for the new treatment."; if(d.newStart==="yes"){ if(!d.nWork.trim()) return "Note down what was done today for the new treatment, or set it to planned."; if(+d.nAmt<0||+d.nAmt>newPrice) return "New treatment session amount cannot be more than its agreed amount "+inr(newPrice)+"."; if(d.nOutcome!=="last"&&!(+d.nFunum>0)) return "New treatment follow-up interval must be greater than zero."; } }
+  const id=uid("C"), isInitial=startingNew;
+  S.consultations.push({id,pid:p.id,d:d.visit,doctor:d.doctor,complaint:d.complaint.trim(),suggestion:d.suggestion.trim(),type:isInitial?"Initial":"Follow-up",parentId:isInitial?null:par.id,branch:p.branch,relTid:existT?existT.id:"",createdBy:actorName(),createdAt:today()}); linkQueueConsult(p.id,id);
+  const notes=[];
+  if(existT&&d.existAction==="work"){
+   const sidx=existT.sessions.length, sAmt=+d.samt||0;
+   existT.sessions.push({d:d.visit,work:d.swork.trim(),doctor:d.doctor,outcome:d.sOutcome,amt:sAmt,method:sAmt>0?d.smethod:""}); touch(existT); markFocus(existT.id); if(existT.status==="Planned"){existT.status="Ongoing"; existT.start=existT.start||d.visit}
+   if(d.sUse&&+d.sQty>0){const pr=S.products.find(x=>x.id===d.sUse); const eff=pr.mode||S.settings.consumption; const auto=(eff==="Automatic"||(eff==="Hybrid"&&pr.mode!=="Manual")); S.movements.push({d:d.visit,type:auto?"Auto consumption":"Manual consumption",detail:`${d.sQty} × ${pr.name} (${pr.uom}) linked to ${existT.id} session — container state unchanged`,by:auto?"System (Automatic)":actorName()});}
+   if(sAmt>0) S.ledger.push({id:uid("RCPT"),pid:p.id,d:d.visit,type:"payment",method:d.smethod,ref:d.sref||"",by:actorName(),note:(d.sOutcome==="last"?"Final session payment · ":"Session payment · ")+existT.name,alloc:[{tid:existT.id,amt:sAmt}]});
+   if(d.sOutcome==="last"){ const rem=tDue(existT); if(rem>0&&d.sRemain!=="keep"){const kind=d.sRemain==="writeoff"?"writeoff":"discount"; S.ledger.push({id:uid(kind==="writeoff"?"WO":"DSC"),pid:p.id,d:d.visit,type:kind,method:"",ref:"",by:actorName(),note:"Remaining balance on final session — "+kind,alloc:[{tid:existT.id,amt:rem}]});} existT.status="Completed"; }
+   else { const fdt=dateAfter(d.visit,d.sFunum,d.sFuunit); S.followups.push({id:uid("F"),pid:p.id,tid:existT.id,kind:"Treatment",d:fdt,status:"Due",notes:"Follow-up for "+existT.name,by:actorName()}); }
+   const cRx=sessRx.filter(r=>r.med.trim()).map(r=>({...r,med:r.med.trim()})); if(cRx.length) S.prescriptions.push({id:uid("RX"),pid:p.id,tid:existT.id,cid:id,sidx,d:d.visit,doctor:d.doctor,rows:cRx});
+   notes.push("session added to "+existT.name);
+  }
+  if(existT&&d.existAction==="reschedule"){
+   S.followups.filter(f=>f.tid===existT.id&&f.status==="Due").forEach(f=>{f.status="Rescheduled"; touch(f)});
+   const fdt=dateAfter(d.visit,d.rNum,d.rUnit); S.followups.push({id:uid("F"),pid:p.id,tid:existT.id,kind:"Treatment",d:fdt,status:"Due",notes:"Follow-up for "+existT.name+" (rescheduled at follow-up consultancy)",by:actorName()}); notes.push(existT.name+" rescheduled to "+dIN(fdt));
+  }
+  if(existT&&d.existAction==="complete"){
+   if(d.cAction!=="keep"){const kind=d.cAction==="writeoff"?"writeoff":"discount"; S.ledger.push({id:uid(kind==="writeoff"?"WO":"DSC"),pid:p.id,d:d.visit,type:kind,method:"",ref:"",by:actorName(),note:d.cReason.trim()+" · treatment completed at follow-up consultancy",alloc:[{tid:existT.id,amt:+d.cAmt}]});}
+   existT.status="Completed"; touch(existT); markFocus(existT.id); notes.push(existT.name+" completed");
+  }
+  if(startingNew){
+   const nAmt=+d.nAmt||0, started=d.newStart==="yes";
+   const nt={id:uid("T"),pid:p.id,cid:id,name:d.newName,doctor:d.doctor,branch:p.branch,status:started?(d.nOutcome==="last"?"Completed":"Ongoing"):"Planned",start:started?d.visit:"",price:newPrice,priceHist:[{d:d.visit,old:0,neu:newPrice,reason:"Initial agreed amount",by:actorName()}],sessions:started?[{d:d.visit,work:d.nWork.trim(),doctor:d.doctor,outcome:d.nOutcome,amt:nAmt,method:nAmt>0?d.nMethod:""}]:[]};
+   S.treatments.push(nt); markFocus(nt.id);
+   if(started&&nAmt>0) S.ledger.push({id:uid("RCPT"),pid:p.id,d:d.visit,type:"payment",method:d.nMethod,ref:d.nRef||"",by:actorName(),note:(d.nOutcome==="last"?"Final session payment · ":"First session payment · ")+nt.name,alloc:[{tid:nt.id,amt:nAmt}]});
+   if(started&&d.nOutcome==="last"){ const rem=tDue(nt); if(rem>0&&d.nRemain!=="keep"){const kind=d.nRemain==="writeoff"?"writeoff":"discount"; S.ledger.push({id:uid(kind==="writeoff"?"WO":"DSC"),pid:p.id,d:d.visit,type:kind,method:"",ref:"",by:actorName(),note:"Remaining balance on final first session — "+kind,alloc:[{tid:nt.id,amt:rem}]});} }
+   if(started&&d.nOutcome!=="last"){ const fdt=dateAfter(d.visit,d.nFunum,d.nFuunit); S.followups.push({id:uid("F"),pid:p.id,tid:nt.id,kind:"Treatment",d:fdt,status:"Due",notes:"Follow-up for "+nt.name,by:actorName()}); }
+   const nRx=newRx.filter(r=>r.med.trim()).map(r=>({...r,med:r.med.trim()})); if(nRx.length){const rec={id:uid("RX"),pid:p.id,tid:nt.id,cid:id,d:d.visit,doctor:d.doctor,rows:nRx}; if(started) rec.sidx=0; S.prescriptions.push(rec);}
+   notes.push("new treatment "+nt.name+" started"+(started?" today":" as planned"));
+  }
+  audit(isInitial?"Consultancy created (new treatment at follow-up visit)":"Follow-up consultancy created",(isInitial?id+" (Initial, was opened from "+par.id+")":id+" under "+par.id)+" for "+p.name+(notes.length?" · "+notes.join(" · "):""));
+  toast(isInitial?("Saved as a NEW Initial consultancy "+id+(notes.length?" — "+notes.join(", "):"")):("Follow-up consultancy saved under "+par.id+(notes.length?" — "+notes.join(", "):"")));
+  state.ptab="consultations"; if(existT||startingNew) state.focusTx=[...(existT?[existT.id]:[]),...(startingNew?[S.treatments[S.treatments.length-1].id]:[])];
+  setTimeout(()=>go("profile",p.id),50); return null;
  },true,form=>{
   fel(form,"pinfo").value=`${p.name} · ${p.id}\nPhone: ${p.phone}${p.wa?" · WhatsApp: "+p.wa:""}\nClinic/branch: ${branchName(p.branch)}`;
-  fel(form,"parentId").value=parent.id;
-  fel(form,"doctor").value=parent.doctor||fel(form,"doctor").value;
+  fel(form,"parentId").value=parent.id; fel(form,"doctor").value=parent.doctor||fel(form,"doctor").value;
+  sessRxHost=document.createElement("div"); fel(form,"sFudate").closest("label").after(sessRxHost);
+  newRxHost=document.createElement("div"); fel(form,"nFudate").closest("label").after(newRxHost);
+  const renderSess=()=>renderRx(sessRxHost,sessRx,"sess","Prescription for this session (optional)");
+  const renderNew=()=>renderRx(newRxHost,newRx,"newr","Prescription for the new treatment (optional)");
+  renderSess(); renderNew();
+  const warn=document.createElement("p"); warn.className="hint"; warn.style.display="none"; warn.innerHTML="<b>Note:</b> a new treatment is picked below, so this visit will be saved as a <b>new Initial consultancy</b> with no parent — not as a follow-up child.";
+  fel(form,"parentId").closest("label").after(warn);
+  const grp=(n,show)=>{const el=fel(form,n); if(el)el.closest("label").style.display=show?"":"none"};
+  const existSel=fel(form,"existTid"), actSel=fel(form,"existAction");
+  const updDue=()=>{const t=trt(existSel.value); if(t) fel(form,"dueInfo").value=`${t.name} · ${t.status} · Sessions so far: ${t.sessions.length}\nAgreed ${inr(t.price)} · Discounts ${inr(tDisc(t))} · Net collected ${inr(tNetPaid(t))} · Outstanding ${inr(tDue(t))}`;};
+  const updSFu=()=>{fel(form,"sFudate").value=dIN(dateAfter(fel(form,"visit").value||today(),fel(form,"sFunum").value||7,fel(form,"sFuunit").value))};
+  const updRFu=()=>{fel(form,"rDate").value=dIN(dateAfter(fel(form,"visit").value||today(),fel(form,"rNum").value||7,fel(form,"rUnit").value))};
+  const updNFu=()=>{fel(form,"nFudate").value=dIN(dateAfter(fel(form,"visit").value||today(),fel(form,"nFunum").value||7,fel(form,"nFuunit").value))};
+  const sessFields=["swork","samt","smethod","sref","sUse","sQty","sOutcome"], fuFields=["sFunum","sFuunit","sFudate"];
+  const toggleExist=()=>{const has=!!existSel.value, act=actSel.value, work=has&&act==="work", last=fel(form,"sOutcome").value==="last";
+   ["existAction","dueInfo"].forEach(n=>grp(n,has)); sessFields.forEach(n=>grp(n,work)); fuFields.forEach(n=>grp(n,work&&!last)); grp("sRemain",work&&last); sessRxHost.style.display=work?"":"none";
+   ["rNum","rUnit","rDate"].forEach(n=>grp(n,has&&act==="reschedule")); ["cAction","cReason"].forEach(n=>grp(n,has&&act==="complete")); grp("cAmt",has&&act==="complete"&&fel(form,"cAction").value!=="keep");
+   if(has&&act==="complete") fel(form,"cAmt").value=tDue(trt(existSel.value));
+   if(work&&!last)updSFu(); if(has&&act==="reschedule")updRFu(); if(has)updDue(); };
+  const newSel=fel(form,"newName"), startSel=fel(form,"newStart");
+  const nSess=["nWork","nAmt","nMethod","nRef","nOutcome"], nFu=["nFunum","nFuunit","nFudate"];
+  const toggleNew=()=>{const has=!!newSel.value, started=startSel.value==="yes", last=fel(form,"nOutcome").value==="last";
+   ["newPrice","newStart"].forEach(n=>grp(n,has)); nSess.forEach(n=>grp(n,has&&started)); nFu.forEach(n=>grp(n,has&&started&&!last)); grp("nRemain",has&&started&&last); newRxHost.style.display=has?"":"none";
+   warn.style.display=has?"":"none"; grp("parentId",!has); if(has&&started&&!last)updNFu(); };
+  existSel.addEventListener("change",toggleExist); actSel.addEventListener("change",toggleExist);
+  fel(form,"sOutcome").addEventListener("change",toggleExist); fel(form,"cAction").addEventListener("change",toggleExist);
+  ["sFunum","sFuunit"].forEach(n=>fel(form,n).addEventListener("input",updSFu)); ["rNum","rUnit"].forEach(n=>fel(form,n).addEventListener("input",updRFu)); ["nFunum","nFuunit"].forEach(n=>fel(form,n).addEventListener("input",updNFu));
+  fel(form,"visit").addEventListener("change",()=>{updSFu(); updRFu(); updNFu()});
+  newSel.addEventListener("change",()=>{const m=S.treatmentMaster.find(x=>x.n===newSel.value); if(m) fel(form,"newPrice").value=m.price; toggleNew()});
+  startSel.addEventListener("change",toggleNew); fel(form,"nOutcome").addEventListener("change",toggleNew);
+  toggleExist(); toggleNew();
  });}
 function treatmentModal(pid){
  const rxRows=[];
@@ -967,6 +1069,7 @@ function showDashBreakup(){const rows=dashBreakupRows(), dm=dashMoney();
  const consultLine=state.tfilter==="all"&&(dm.cTotal||dm.cCollected||dm.cDue)?`<p class="hint" style="margin-top:10px">Consultancy (not a treatment): charged ${money(dm.cTotal)} in this period · collected ${money(dm.cCollected)} · outstanding ${money(dm.cDue)}. This is included in the Amount collected and Outstanding cards above, but not in Total treatment amount.</p>`:"";
  $("#modal").innerHTML=`<div class="mb" onclick="if(event.target===this)closeModal()"><div class="md wide"><h2>Treatment-wise break-up</h2><p class="sub">${dIN(state.from)} – ${dIN(state.to)} for Total treatment amount and Amount collected · Outstanding balance is still pending today${state.tfilter!=="all"?" · Treatment: "+esc(state.tfilter):""}</p>${table}${consultLine}<div class="mfoot"><button class="btn" onclick="closeModal()">Close</button></div></div></div>`;}
 /* ---------- Patient Queue actions ---------- */
+function startQueue(){ go("queue"); if(qPerm("add")) setTimeout(()=>queueModal(),80); else toast("Patient Queue opened. Add to Queue is off for this role, so use Edit existing queue to work the list.") }
 function qEntry(id){return (S.queue||[]).find(q=>q.id===id)}
 function qCall(id){const q=qEntry(id); if(!q||q.status!=="Waiting")return; qSetStatus(q,"Called","Called"); audit("Queue patient called",q.id+" Q"+q.qnum+" · "+pat(q.pid).name); save(); render(); toast("Called Q"+q.qnum+" — "+pat(q.pid).name)}
 function qStart(id){const q=qEntry(id); if(!q||q.status!=="Called")return; qSetStatus(q,"In Consultation","Consultation started"); state.queueCtx={qid:q.id,pid:q.pid}; state.ptab="consultations"; audit("Queue consultation started",q.id+" Q"+q.qnum+" · "+pat(q.pid).name); save(); go("profile",q.pid); toast("In Consultation — "+pat(q.pid).name)}
